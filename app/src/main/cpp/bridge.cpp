@@ -1,5 +1,8 @@
 #include <jni.h>
 #include <atomic>
+#include <cstdlib>
+#include <chrono>
+#include <cstdio>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -15,7 +18,11 @@ extern "C" JNIEXPORT jint JNICALL Java_com_gusndem_binkconverter_NativeBridge_ru
  std::unique_lock<std::mutex> lock(gate,std::try_to_lock);if(!lock.owns_lock())return 2;
  cancelled=false;progress=0;std::vector<std::string> strings{audio?"audio":"video"};
  if(!args)return 1;for(jsize i=0;i<e->GetArrayLength(args);++i){auto s=(jstring)e->GetObjectArrayElement(args,i);if(!s)return 1;const char* p=e->GetStringUTFChars(s,nullptr);if(!p)return 1;strings.emplace_back(p);e->ReleaseStringUTFChars(s,p);e->DeleteLocalRef(s);}
- std::vector<char*> argv;for(auto& s:strings)argv.push_back(s.data());int rc=audio?bink_audio_main(argv.size(),argv.data()):bink_video_main(argv.size(),argv.data());if(rc==0)progress=100;return rc==0?0:cancelled.load()?130:rc;
+ std::vector<char*> argv;for(auto& s:strings)argv.push_back(s.data());if(!audio && setenv("BINK_FAST_DCT","1",1)!=0)return 1;
+ auto started=std::chrono::steady_clock::now();
+ int rc=audio?bink_audio_main(argv.size(),argv.data()):bink_video_main(argv.size(),argv.data());
+ auto elapsed=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-started).count();
+ std::fprintf(stderr,"Bink %s stage: %lld ms, rc=%d\n",audio?"audio":"video",static_cast<long long>(elapsed),rc);if(rc==0)progress=100;return rc==0?0:cancelled.load()?130:rc;
 }
 extern "C" JNIEXPORT void JNICALL Java_com_gusndem_binkconverter_NativeBridge_cancel(JNIEnv*,jobject){cancelled=true;}
 extern "C" JNIEXPORT jint JNICALL Java_com_gusndem_binkconverter_NativeBridge_progress(JNIEnv*,jobject){return progress.load();}
