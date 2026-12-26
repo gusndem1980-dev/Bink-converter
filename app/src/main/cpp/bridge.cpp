@@ -1,4 +1,5 @@
 #include <jni.h>
+#include <cstdint>
 #include <atomic>
 #include <cstdlib>
 #include <chrono>
@@ -10,6 +11,8 @@
 #include "control.hpp"
 int bink_video_main(int,char**);
 int bink_video_rate_flags();
+uint64_t bink_video_inter_blocks();
+uint64_t bink_video_inter_ac_blocks();
 int bink_audio_main(int,char**);
 static std::mutex gate;
 static std::atomic<bool> cancelled{false};
@@ -29,3 +32,6 @@ extern "C" JNIEXPORT void JNICALL Java_com_gusndem_binkconverter_NativeBridge_ca
 extern "C" JNIEXPORT jint JNICALL Java_com_gusndem_binkconverter_NativeBridge_progress(JNIEnv*,jobject){return progress.load();}
 
 extern "C" JNIEXPORT jint JNICALL Java_com_gusndem_binkconverter_NativeBridge_rateFlags(JNIEnv*,jobject){return bink_video_rate_flags();}
+
+extern "C" JNIEXPORT jlong JNICALL Java_com_gusndem_binkconverter_NativeBridge_interBlocks(JNIEnv*,jobject){return static_cast<jlong>(bink_video_inter_blocks());}
+extern "C" JNIEXPORT jlong JNICALL Java_com_gusndem_binkconverter_NativeBridge_interAcBlocks(JNIEnv*,jobject){return static_cast<jlong>(bink_video_inter_ac_blocks());}

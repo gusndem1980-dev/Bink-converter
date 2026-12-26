@@ -33,6 +33,7 @@ class MainActivity : Activity() {
  private lateinit var vq: SeekBar
  private lateinit var aq: SeekBar
  private lateinit var audio: CheckBox
+  private lateinit var experimentalInter: CheckBox
  private lateinit var progress: ProgressBar
  private val tick = object : Runnable {
   override fun run() {
@@ -56,7 +57,7 @@ class MainActivity : Activity() {
     override fun onStartTrackingTouch(b:SeekBar?){}; override fun onStopTrackingTouch(b:SeekBar?){}
    }) }
   }
-  label("Bink Converter — M2.3.7r preview")
+  label("Bink Converter — M2.3.8 preview")
   pick=button("Select MP4") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type="video/mp4"; addCategory(Intent.CATEGORY_OPENABLE) },101) }
   label("Output FPS (1–60)")
   fps=EditText(this).apply { inputType=2; setText("30"); panel.addView(this) }
@@ -65,7 +66,8 @@ class MainActivity : Activity() {
   targetLabel=label("Target video bitrate (kbps)")
   target=EditText(this).apply { inputType=8194; setText("5000"); panel.addView(this) }
   vq=slider("Video quality",50); aq=slider("Audio quality",100)
-  audio=CheckBox(this).apply { text="Include audio (44.1 kHz stereo)"; isChecked=true; panel.addView(this) }
+  experimentalInter=CheckBox(this).apply { text="Experimental Inter DCT (test)"; isChecked=false; panel.addView(this) }
+   audio=CheckBox(this).apply { text="Include audio (44.1 kHz stereo)"; isChecked=true; panel.addView(this) }
   convert=button("Convert to BIK") { startConversion() }
   cancel=button("Cancel") { cancelled.set(true); if(stage in 2..3) runCatching { NativeBridge.cancel() }; status.text="Cancelling…" }
   export=button("Export BIK") { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply { type="application/octet-stream"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_TITLE,"converted.bik") },102) }
@@ -81,7 +83,7 @@ class MainActivity : Activity() {
   }
   setContentView(ScrollView(this).apply { addView(panel) }); controls(); handler.post(tick)
  }
- private fun controls(){ pick.isEnabled=!busy; convert.isEnabled=!busy && input!=null; cancel.isEnabled=busy && stage!=4; export.isEnabled=!busy && ready!=null; fps.isEnabled=!busy; mode.isEnabled=!busy; target.isEnabled=!busy && mode.selectedItemPosition in 1..2; target.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; targetLabel.visibility=target.visibility; vq.isEnabled=!busy && mode.selectedItemPosition==0; aq.isEnabled=!busy; audio.isEnabled=!busy }
+ private fun controls(){ pick.isEnabled=!busy; convert.isEnabled=!busy && input!=null; cancel.isEnabled=busy && stage!=4; export.isEnabled=!busy && ready!=null; fps.isEnabled=!busy; mode.isEnabled=!busy; target.isEnabled=!busy && mode.selectedItemPosition in 1..2; target.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; targetLabel.visibility=target.visibility; experimentalInter.visibility=target.visibility; experimentalInter.isEnabled=!busy && mode.selectedItemPosition in 1..2; vq.isEnabled=!busy && mode.selectedItemPosition==0; aq.isEnabled=!busy; audio.isEnabled=!busy }
  private fun checkCancel(){ if(cancelled.get() || Thread.currentThread().isInterrupted) throw CancellationException() }
  private fun update(s:String,p:Int){runOnUiThread { if(!isDestroyed){status.text=s; progress.progress=p} }}
  private fun native(isAudio:Boolean,args:Array<String>){checkCancel(); val rc=NativeBridge.run(isAudio,args); checkCancel(); check(rc==0){"Native encoder failed ($rc)"} }
@@ -96,6 +98,7 @@ class MainActivity : Activity() {
   }
   if(selectedMode==2 && requireNotNull(requested)*1000000>4294967295.0){status.text="Target exceeds the Bink 32-bit file limit";return}
   val q=vq.progress; val a=aq.progress; val withAudio=audio.isChecked
+  val useInter=selectedMode in 1..2 && experimentalInter.isChecked
   ready?.parentFile?.deleteRecursively(); ready=null; cancelled.set(false); busy=true; stage=1; controls()
   worker.execute {
    val startedAt=android.os.SystemClock.elapsedRealtime()
@@ -127,6 +130,8 @@ class MainActivity : Activity() {
     var currentKbps=kbps(requestedVideoBytes)
     var bestError=Double.POSITIVE_INFINITY
     var bestVideoBytes=0L
+     var bestInterBlocks=0L
+     var bestInterAC=0L
     var retryFailed=false
     var retryLimited=false
     var attempts=0
@@ -136,7 +141,7 @@ class MainActivity : Activity() {
      val trial=File(work,"trial-$pass.bik")
      try {
      val option=when(selectedMode){
-      1,2 -> "kbps=$currentKbps"
+      1,2 -> if(useInter) "inter-kbps=$currentKbps" else "kbps=$currentKbps"
       3 -> "q=100"
       else -> "q=${q.coerceAtMost(99)}"
      }
@@ -144,6 +149,8 @@ class MainActivity : Activity() {
      native(false,arrayOf("encode",yuv.path,video.path,decoded.width.toString(),decoded.height.toString(),rate.toString(),"1","60",option))
      val videoBytes=video.length()
      val rateFlags=if(controlled)NativeBridge.rateFlags() else 0
+      val trialInterBlocks=if(useInter)NativeBridge.interBlocks() else 0L
+      val trialInterAC=if(useInter)NativeBridge.interAcBlocks() else 0L
      if(!controlled)yuv.delete()
      if(track!=null){
       stage=3;update(if(controlled)"Encoding Bink audio — pass $pass…" else "Encoding Bink audio…",85)
@@ -157,6 +164,7 @@ class MainActivity : Activity() {
      if(error<bestError){
       java.nio.file.Files.move(trial.toPath(),output.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
       bestVideoBytes=videoBytes; bestError=error
+       bestInterBlocks=trialInterBlocks; bestInterAC=trialInterAC
      } else check(trial.delete()){"Cannot clean trial"}
      if(!controlled || error<=0.08 || pass==2)break
      requestedVideoBytes=if(selectedMode==2)bytesRequested-measuredAudio else bytesRequested
@@ -191,13 +199,14 @@ class MainActivity : Activity() {
     }
     val warning=when {
      retryFailed -> "\nRetry failed. Best completed output retained."
-     retryLimited -> "\nTarget not reached; stable rate limit saturated. Retry skipped."
+     retryLimited -> if(useInter) "\nTarget not reached; experimental rate limit saturated. Retry skipped." else "\nTarget not reached; stable rate limit saturated. Retry skipped."
      controlled && bestError>0.08 -> "\nTarget not reached (8% tolerance). Try another bitrate/size."
      else -> ""
     }
     val elapsed=(android.os.SystemClock.elapsedRealtime()-startedAt)/1000
     val timing=String.format(java.util.Locale.US,"\nTime: %d:%02d | Passes: %d",elapsed/60,elapsed%60,attempts)
-    "Conversion complete: $details$targetInfo$warning$timing\nExport BIK to save."
+    val interInfo=if(useInter) "\nInter DCT (test): $bestInterBlocks blocks | AC: $bestInterAC" else ""
+    "Conversion complete: $details$targetInfo$warning$timing$interInfo\nExport BIK to save."
    } catch(e:CancellationException){"Conversion cancelled"} catch(e:Exception){"Conversion failed: ${e.message}"} catch(e:LinkageError){"Native library unavailable: ${e.message}"}
    finally { if(result==null)dir?.deleteRecursively() }
    val completed=result

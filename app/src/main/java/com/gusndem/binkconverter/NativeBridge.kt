@@ -6,4 +6,6 @@ object NativeBridge {
  external fun progress(): Int
  // Bit flags: 1 compression floor saturated, 2 quality ceiling saturated.
  external fun rateFlags(): Int
+ external fun interBlocks(): Long
+ external fun interAcBlocks(): Long
 }

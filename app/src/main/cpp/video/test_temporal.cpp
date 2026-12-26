@@ -55,4 +55,21 @@ int main(){
  if(!motion.found||motion.dx!=1)throw std::runtime_error("Moving block must not be replaced by a stale center");
  std::cout<<"Moving-block regression passed\n";
  std::cout<<checks<<" temporal comparisons passed\n";
+ // Preview residuals must be independently bounded even at the bitrate floor.
+ maxQuant=15; maxError=35; maxMse=196;
+ std::array<uint8_t,64> base{},target{},decoded{};
+ DctLow d{}; bool ac=false;
+ auto bounded=[&](){int sq=0;for(int i=0;i<64;i++){int diff=int(decoded[i])-target[i];if(std::abs(diff)>20)throw std::runtime_error("Preview peak error");sq+=diff*diff;}if(sq>64*64)throw std::runtime_error("Preview squared error");};
+ for(int i=0;i<64;i++){base[i]=uint8_t(75+(i*37)%98);target[i]=base[i]+25;}
+ if(!previewResidual(target,base,512,d,decoded,ac)||ac)throw std::runtime_error("Expected DC residual");
+ bounded();
+ for(int i=0;i<64;i++)target[i]=uint8_t(base[i]+int(std::lround(31*std::cos((2*(i%8)+1)*3.141592653589793/16))));
+ if(!previewResidual(target,base,512,d,decoded,ac)||!ac)throw std::runtime_error("Expected AC residual");
+ bounded();
+ if(previewResidual(target,base,50,d,decoded,ac))throw std::runtime_error("Residual too expensive for baseline");
+ maxError=0;maxMse=0;maxQuant=0;
+ // A changed textured block is never accepted unless it reconstructs exactly.
+ if(previewResidual(target,base,512,d,decoded,ac)&&target!=decoded)throw std::runtime_error("Preview ignored lossless bound");
+ std::cout<<"Preview DC/AC, peak/MSE and cost gates passed\n";
 }
+

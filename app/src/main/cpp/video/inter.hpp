@@ -2,6 +2,8 @@
 #pragma once
 #include "reconstruct.hpp"
 inline bool interMode=false;
+// Explicit, opt-in Android/CLI residual experiment. Does not enable legacy DC-first or motion-search paths.
+inline bool interPreviewMode=false;
 inline std::atomic<uint64_t> interBlocks=0;
 // Quantizer zero DC multiplier is 65536 (FFmpeg binkdata.h).
 inline bool interDC(const std::array<uint8_t,64>& src,const std::array<uint8_t,64>& ref,DctLow& d,std::array<uint8_t,64>& r){
@@ -34,15 +36,35 @@ inline constexpr int interQ[16][64]={
 };
 inline std::atomic<uint64_t> interACBlocks=0;
 inline std::atomic<unsigned> interQuantUsed[16]{};
-inline bool interAC(const std::array<uint8_t,64>& src,const std::array<uint8_t,64>& ref,DctLow& d,std::array<uint8_t,64>& r){
+inline bool interAC(const std::array<uint8_t,64>& src,const std::array<uint8_t,64>& ref,DctLow& d,std::array<uint8_t,64>& r,unsigned costCap=480,double errorCap=maxError,double mseCap=maxMse,bool coarseFirst=false){
+ if(costCap<=24)return false;
  static const auto basis=[](){std::array<std::array<double,64>,64> b{};for(int k=0;k<64;k++){int u=scanD[k]%8,v=scanD[k]/8;for(int y=0;y<8;y++)for(int x=0;x<8;x++)b[k][y*8+x]=std::cos((2*x+1)*u*3.141592653589793/16)/std::cos(u*3.141592653589793/16)*std::cos((2*y+1)*v*3.141592653589793/16)/std::cos(v*3.141592653589793/16);}return b;}();
  static const auto norm=[](){std::array<double,64> n{};for(int k=0;k<64;k++)for(double v:basis[k])n[k]+=v*v;return n;}();
  double coeff[64]{};if(std::getenv("BINK_FAST_DCT")){fastForward([&](int i){return int(src[i])-ref[i];},coeff);for(int k=0;k<64;k++)coeff[k]*=524288/norm[k];}else{for(int k=0;k<64;k++){for(int i=0;i<64;i++)coeff[k]+=(int(src[i])-ref[i])*basis[k][i];coeff[k]*=524288/norm[k];}}
- unsigned best=480;DctLow chosen{};std::array<uint8_t,64> chosenR{};
- for(unsigned qi=0;qi<=maxQuant;qi++){d={};d.quant=qi;std::array<int,64> c{},t{};for(int k=0;k<64;k++){int q=int(std::lround(coeff[k]/interQ[qi][k]));if(!k){d.dc=q;}else d.ac[k-1]=q;c[scanD[k]]=floorShift(int64_t(q)*interQ[qi][k],11);}if(std::abs(d.dc)>1023)continue;
+ unsigned best=costCap;DctLow chosen{};std::array<uint8_t,64> chosenR{};
+ const unsigned trials=coarseFirst?(maxQuant+2)/3+1:maxQuant+1;
+ for(unsigned attempt=0;attempt<trials;attempt++){const unsigned qi=coarseFirst?unsigned(std::max(0,int(maxQuant)-3*int(attempt))):attempt;d={};d.quant=qi;std::array<int,64> c{},t{};for(int k=0;k<64;k++){int q=int(std::lround(coeff[k]/interQ[qi][k]));if(!k){d.dc=q;}else d.ac[k-1]=q;c[scanD[k]]=floorShift(int64_t(q)*interQ[qi][k],11);}if(std::abs(d.dc)>1023)continue;
  const unsigned cost=dctCost(d);if(cost>=best)continue;
  for(int x=0;x<8;x++){std::array<int,8> s{};for(int y=0;y<8;y++)s[y]=c[y*8+x];auto a=butterfly(s);for(int y=0;y<8;y++)t[y*8+x]=a[y];}
- double err=0;bool ok=true;for(int y=0;y<8;y++){std::array<int,8> s{};for(int x=0;x<8;x++)s[x]=t[y*8+x];auto a=butterfly(s);for(int x=0;x<8;x++){int i=y*8+x,v=int(ref[i])+floorShift(a[x]+127,8);if(v<0||v>255||std::abs(v-src[i])>maxError){ok=false;continue;}r[i]=uint8_t(v);err+=(v-src[i])*(v-src[i]);}}
- if(ok && err<=64*maxMse && std::any_of(d.ac.begin(),d.ac.end(),[](int v){return v!=0;})){best=cost;chosen=d;chosenR=r;}
- }if(best==480)return false;d=chosen;r=chosenR;return true;
+ double err=0;bool ok=true;for(int y=0;y<8;y++){std::array<int,8> s{};for(int x=0;x<8;x++)s[x]=t[y*8+x];auto a=butterfly(s);for(int x=0;x<8;x++){int i=y*8+x,v=int(ref[i])+floorShift(a[x]+127,8);if(v<0||v>255||std::abs(v-src[i])>errorCap){ok=false;continue;}r[i]=uint8_t(v);err+=(v-src[i])*(v-src[i]);}}
+ if(ok && err<=64*mseCap && std::any_of(d.ac.begin(),d.ac.end(),[](int v){return v!=0;})){if(coarseFirst)return true;best=cost;chosen=d;chosenR=r;}
+ }if(best==costCap)return false;d=chosen;r=chosenR;return true;
+}
+
+ // Controlled experiment: compare against the ordinary chosen coding cost,
+ // include a conservative 40-bit allowance for DC/motion/bundle overhead.
+ // Keep all displaced and uncorrected temporal decisions unchanged.
+inline bool previewResidual(const std::array<uint8_t,64>& src,const std::array<uint8_t,64>& ref,unsigned baselineCost,DctLow& d,std::array<uint8_t,64>& r,bool& hasAC){
+ hasAC=false;
+ constexpr unsigned overhead=40;
+ if(baselineCost<=overhead+24)return false;
+ const unsigned cap=std::min(480u,baselineCost-overhead);
+ const double errorCap=std::min(maxError,20.0),mseCap=std::min(maxMse,64.0);
+ if(interDC(src,ref,d,r)&&dctCost(d)<cap){
+  int sq=0;bool valid=true;
+  for(int k=0;k<64;k++){int e=int(r[k])-src[k];if(std::abs(e)>errorCap){valid=false;break;}sq+=e*e;}
+  if(valid&&sq<=64*mseCap)return true;
+ }
+ if(!interAC(src,ref,d,r,cap,errorCap,mseCap,true))return false;
+ hasAC=true;return true;
 }

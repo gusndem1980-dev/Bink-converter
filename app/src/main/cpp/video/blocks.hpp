@@ -71,7 +71,7 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
     const auto match=findTemporalMatch(block,*prev,w,h,x,y,maxDiff,maxSq);
     if(match.found){const int bestX=match.dx,bestY=match.dy;types.push_back((bestX||bestY)?2:0);if(bestX||bestY){mx.push_back(uint8_t(int8_t(bestX)));my.push_back(uint8_t(int8_t(bestY)));}for(int j=0;j<8;++j)std::memcpy(recon->data()+size_t(y+j)*w+x,prev->data()+size_t(int(y)+bestY+j)*w+int(x)+bestX,8);++temporalBlocks;continue;}
    }
-   if(interMode && temporalMode && dctMode && prev && recon && y+8<=h){
+   if(interMode && !interPreviewMode && temporalMode && dctMode && prev && recon && y+8<=h){
     std::array<uint8_t,64> ref{},r{};for(unsigned j=0;j<8;j++)std::memcpy(ref.data()+j*8,prev->data()+size_t(y+j)*w+x,8);
     DctLow d{};if(interDC(block,ref,d,r)){if(std::any_of(d.ac.begin(),d.ac.end(),[](int v){return v!=0;}))++interACBlocks;types.push_back(7);inter.push_back(d);mx.push_back(0);my.push_back(0);for(unsigned j=0;j<8;j++)std::memcpy(recon->data()+size_t(y+j)*w+x,r.data()+j*8,8);++interBlocks;continue;}
    }
@@ -97,7 +97,18 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
       for(int i=62;i>=0;--i){cost[i]=10000;bool eq=true;for(unsigned k=1;k<=16&&i+k<=64;++k){eq=eq&&scan[i+k-1]==scan[i];unsigned v=5+8*(eq?1:k)+cost[i+k];if(v<cost[i]){cost[i]=v;len[i]=k;repeat[i]=eq;}}}
       // Compare AC against actual available intra/run/raw alternatives.
       DctLow candidate{}; const bool intraOK=dctMode && lowDct(block,candidate);
-      if(interMode && temporalMode && dctMode && prev && recon && y+8<=h && std::getenv("BINK_INTER_AC")){
+      if(interPreviewMode && checkedTemporal){
+       std::array<uint8_t,64> ref{},r{};DctLow d{};
+       for(unsigned j=0;j<8;j++)std::memcpy(ref.data()+j*8,prev->data()+size_t(y+j)*w+x,8);
+       unsigned limit=std::min(512u,cost[0]+4);if(intraOK)limit=std::min(limit,dctCost(candidate));
+       bool hasAC=false;
+       if(previewResidual(block,ref,limit,d,r,hasAC)){
+        types.push_back(7);inter.push_back(d);mx.push_back(0);my.push_back(0);
+        for(unsigned j=0;j<8;j++)std::memcpy(recon->data()+size_t(y+j)*w+x,r.data()+j*8,8);
+        ++interBlocks;if(hasAC)++interACBlocks;++interQuantUsed[d.quant];continue;
+       }
+      }
+      if(interMode && !interPreviewMode && temporalMode && dctMode && prev && recon && y+8<=h && std::getenv("BINK_INTER_AC")){
        std::array<uint8_t,64> ref{},r{},bestR{};
        DctLow d{},bestD{};unsigned limit=std::min(512u,cost[0]+4);if(intraOK)limit=std::min(limit,dctCost(candidate));
        int bx=0,by=0;bool selected=false;
