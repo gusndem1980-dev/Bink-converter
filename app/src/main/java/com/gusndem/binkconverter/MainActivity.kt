@@ -60,7 +60,7 @@ class MainActivity : Activity() {
   label("Output FPS (1–60)")
   fps=EditText(this).apply { inputType=2; setText("30"); panel.addView(this) }
   label("Video encoding mode")
-  mode=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,arrayOf("Quality","Video bitrate (kbps)","Target file size (MB, approximate)")); panel.addView(this) }
+  mode=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,arrayOf("Quality","Video bitrate (kbps)","Target file size (MB, approximate)","Lossless (very large output)")); panel.addView(this) }
   targetLabel=label("Target video bitrate (kbps)")
   target=EditText(this).apply { inputType=8194; setText("5000"); panel.addView(this) }
   vq=slider("Video quality",50); aq=slider("Audio quality",100)
@@ -80,15 +80,19 @@ class MainActivity : Activity() {
   }
   setContentView(ScrollView(this).apply { addView(panel) }); controls(); handler.post(tick)
  }
- private fun controls(){ pick.isEnabled=!busy; convert.isEnabled=!busy && input!=null; cancel.isEnabled=busy && stage!=4; export.isEnabled=!busy && ready!=null; fps.isEnabled=!busy; mode.isEnabled=!busy; target.isEnabled=!busy && mode.selectedItemPosition!=0; target.visibility=if(mode.selectedItemPosition==0)android.view.View.GONE else android.view.View.VISIBLE; targetLabel.visibility=target.visibility; vq.isEnabled=!busy && mode.selectedItemPosition==0; aq.isEnabled=!busy; audio.isEnabled=!busy }
+ private fun controls(){ pick.isEnabled=!busy; convert.isEnabled=!busy && input!=null; cancel.isEnabled=busy && stage!=4; export.isEnabled=!busy && ready!=null; fps.isEnabled=!busy; mode.isEnabled=!busy; target.isEnabled=!busy && mode.selectedItemPosition in 1..2; target.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; targetLabel.visibility=target.visibility; vq.isEnabled=!busy && mode.selectedItemPosition==0; aq.isEnabled=!busy; audio.isEnabled=!busy }
  private fun checkCancel(){ if(cancelled.get() || Thread.currentThread().isInterrupted) throw CancellationException() }
  private fun update(s:String,p:Int){runOnUiThread { if(!isDestroyed){status.text=s; progress.progress=p} }}
  private fun native(isAudio:Boolean,args:Array<String>){checkCancel(); val rc=NativeBridge.run(isAudio,args); checkCancel(); check(rc==0){"Native encoder failed ($rc)"} }
- private fun startConversion(){
+ private fun startConversion(confirmedLossless:Boolean=false){
   val uri=input?:return; val rate=fps.text.toString().toIntOrNull()
   if(rate==null || rate !in 1..60){status.text="FPS must be 1–60";return}
   val selectedMode=mode.selectedItemPosition; val requested=target.text.toString().toDoubleOrNull()
-  if(selectedMode!=0 && (requested==null || !requested.isFinite() || requested<=0 || requested>1000000 || (selectedMode==1 && requested<1))){status.text="Invalid target";return}
+  if(selectedMode in 1..2 && (requested==null || !requested.isFinite() || requested<=0 || requested>1000000 || (selectedMode==1 && requested<1))){status.text="Invalid target";return}
+  if(selectedMode==3 && !confirmedLossless){
+   android.app.AlertDialog.Builder(this).setTitle("Lossless video").setMessage("Output can be several gigabytes, especially at 1080p60. Continue?").setNegativeButton("Cancel",null).setPositiveButton("Convert"){_,_->startConversion(true)}.show()
+   return
+  }
   val q=vq.progress; val a=aq.progress; val withAudio=audio.isChecked
   ready?.parentFile?.deleteRecursively(); ready=null; cancelled.set(false); busy=true; stage=1; controls()
   worker.execute {
@@ -115,7 +119,8 @@ class MainActivity : Activity() {
       require(kbps in 1.0..1000000.0){"Target too small or large for duration and audio reserve"}
       "kbps=${kbps.toInt()}"
      }
-     else -> "q=$q"
+     3 -> "q=100"
+     else -> "q=${q.coerceAtMost(99)}"
     }
     native(false,arrayOf("encode",yuv.path,video.path,decoded.width.toString(),decoded.height.toString(),rate.toString(),"1","60",option)); yuv.delete()
     if(track!=null){stage=3;update("Encoding Bink audio…",85);native(true,arrayOf(video.path,pcm.path,output.path,"44100","2",a.toString()));pcm.delete();video.delete()}
