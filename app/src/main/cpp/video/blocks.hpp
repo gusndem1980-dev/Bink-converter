@@ -14,7 +14,7 @@ using Pixels=std::vector<uint8_t>;
 // Pixel residuals and squared-error sums are integers. Searching the center
 // first tightens the bound early, while the original raster order breaks ties.
 struct TemporalMatch { int dx=0,dy=0; bool found=false; };
-inline TemporalMatch findTemporalMatch(const std::array<uint8_t,64>& block,const Pixels& reference,unsigned w,unsigned h,unsigned x,unsigned y,int maxDiff,int maxSq){
+inline TemporalMatch findTemporalMatch(const std::array<uint8_t,64>& block,const Pixels& reference,unsigned w,unsigned h,unsigned x,unsigned y,int maxDiff,int maxSq,int centerPressure=0){
  constexpr int noScore=1<<30;
  int best=noScore,bestRank=81;
  TemporalMatch match;
@@ -38,6 +38,10 @@ inline TemporalMatch findTemporalMatch(const std::array<uint8_t,64>& block,const
   best=err+penalty;bestRank=rank;match={dx,dy,true};
  };
  evaluate(0,0);
+ // In aggressive rate control, prefer a co-located match which already
+ // satisfies the normal error bounds. This saves motion-vector bits and
+ // avoids spending a search on tiny improvements in moving grain/noise.
+ if(centerPressure>0&&match.found&&best<=maxSq*std::min(80,20+centerPressure)/80)return match;
  // No displaced candidate can beat a center match with score below 32.
  if(best<32)return match;
  for(int dy=-4;dy<=4;++dy)for(int dx=-4;dx<=4;++dx){
@@ -47,6 +51,55 @@ inline TemporalMatch findTemporalMatch(const std::array<uint8_t,64>& block,const
   if(best==32&&bestRank<40)return match;
  }
  return match;
+}
+// Additional spatial compression only under high-throughput bitrate pressure.
+// Temporal prediction retains the normal quality-zero error limits.
+inline int ratePressure=0; // 0..80, set once per frame before launching plane workers
+inline bool pressureFill(const std::array<uint8_t,64>& block,uint8_t& fill){
+ if(!ratePressure)return false;
+ int sum=0;for(uint8_t p:block)sum+=p;
+ int mean=(sum+32)/64;
+ const int maxDiff=12+ratePressure*3/5, maxSq=64*(16+ratePressure*6);
+ int err=0;for(uint8_t p:block){int d=int(p)-mean;if(std::abs(d)>maxDiff)return false;err+=d*d;if(err>maxSq)return false;}
+ fill=uint8_t(mean);return true;
+}
+inline bool pressureDct(const std::array<uint8_t,64>& block,DctLow& result){
+ if(!ratePressure)return false;
+ static const auto norm=[](){
+  std::array<double,64> n{};
+  for(int k=0;k<64;k++){
+   int u=scanD[k]%8,v=scanD[k]/8;
+   for(int y=0;y<8;y++)for(int x=0;x<8;x++){
+    double z=std::cos((2*x+1)*u*3.141592653589793/16)/std::cos(u*3.141592653589793/16)*std::cos((2*y+1)*v*3.141592653589793/16)/std::cos(v*3.141592653589793/16);
+    n[k]+=z*z;
+   }
+  }return n;
+ }();
+ double coeff[64]{};fastForward([&](int i){return block[i];},coeff);
+ for(int k=0;k<64;k++)coeff[k]=coeff[k]/norm[k]*524288;
+ const double deadzone=0.5+ratePressure/30.0;
+ const int maxDiff=35+ratePressure/2,maxSq=64*(196+ratePressure*7);
+ unsigned costLimit=256;
+ for(unsigned qi:{15u,12u,9u,6u,3u,0u}){
+  const auto& qt=quantTable[qi];DctLow c{};c.quant=qi;
+  c.dc=int(std::lround(coeff[0]/qt[0]));
+  if(c.dc<0||c.dc>2047)continue;
+  for(int k=1;k<64;k++){
+   double v=coeff[k]/qt[k];
+   c.ac[k-1]=std::abs(v)>=deadzone?int(std::lround(v)):0;
+  }
+  if(dctCost(c)>=costLimit)continue;
+  // Validate the actual integer inverse transform, rather than relying on
+  // wrapped uint8_t values or an approximate floating-point reconstruction.
+  auto pixels=reconstructAs<int>(c);int err=0;bool valid=true;
+  for(int i=0;i<64;i++){
+   int d=pixels[i]-int(block[i]);
+   if(pixels[i]<0||pixels[i]>255||std::abs(d)>maxDiff){valid=false;break;}
+   err+=d*d;if(err>maxSq){valid=false;break;}
+  }
+  if(valid){result=c;return true;}
+ }
+ return false;
 }
 inline unsigned countbits(unsigned n){unsigned b=0;while(n){++b;n>>=1;}return b;}
 inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pixels* prev=nullptr,Pixels* recon=nullptr){
@@ -68,7 +121,7 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
     // Exact co-located match has score zero; no other candidate can beat it.
     bool exact=true;for(unsigned j=0;j<8&&exact;++j)exact=std::memcmp(block.data()+j*8,prev->data()+size_t(y+j)*w+x,8)==0;
     if(exact){types.push_back(0);++temporalBlocks;continue;}
-    const auto match=findTemporalMatch(block,*prev,w,h,x,y,maxDiff,maxSq);
+    const auto match=findTemporalMatch(block,*prev,w,h,x,y,maxDiff,maxSq,ratePressure);
     if(match.found){const int bestX=match.dx,bestY=match.dy;types.push_back((bestX||bestY)?2:0);if(bestX||bestY){mx.push_back(uint8_t(int8_t(bestX)));my.push_back(uint8_t(int8_t(bestY)));}for(int j=0;j<8;++j)std::memcpy(recon->data()+size_t(y+j)*w+x,prev->data()+size_t(int(y)+bestY+j)*w+int(x)+bestX,8);++temporalBlocks;continue;}
    }
    if(interMode && temporalMode && dctMode && prev && recon && y+8<=h){
@@ -77,6 +130,12 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
    }
    // A rejected exhaustive temporal search also rules out exact matches.
    bool same=prev!=nullptr && !checkedTemporal; if(same)for(unsigned j=0;j<8&&same;j++)same=std::memcmp(block.data()+j*8,prev->data()+size_t(std::min(y+j,h-1))*w+x,8)==0; if(same){types.push_back(0);continue;}
+   uint8_t pressureColor=0;
+   if(ratePressure && dctMode && pressureFill(block,pressureColor)){
+    types.push_back(6);colors.push_back(pressureColor);
+    if(recon)for(unsigned j=0;j<8&&y+j<h;j++)std::fill_n(recon->data()+size_t(y+j)*w+x,8,pressureColor);
+    continue;
+   }
    bool flat=std::all_of(block.begin(),block.end(),[&](uint8_t v){return v==block[0];});if(flat){types.push_back(6);colors.push_back(block[0]);}else{
     auto other=*std::find_if(block.begin(),block.end(),[&](uint8_t v){return v!=block[0];});
     bool two=std::all_of(block.begin(),block.end(),[&](uint8_t v){return v==block[0]||v==other;});
@@ -96,7 +155,7 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
       std::array<unsigned,65> cost{},len{};std::array<bool,65> repeat{};cost[64]=0;cost[63]=8;
       for(int i=62;i>=0;--i){cost[i]=10000;bool eq=true;for(unsigned k=1;k<=16&&i+k<=64;++k){eq=eq&&scan[i+k-1]==scan[i];unsigned v=5+8*(eq?1:k)+cost[i+k];if(v<cost[i]){cost[i]=v;len[i]=k;repeat[i]=eq;}}}
       // Compare AC against actual available intra/run/raw alternatives.
-      DctLow candidate{}; const bool intraOK=dctMode && lowDct(block,candidate);
+      DctLow candidate{}; const bool intraOK=dctMode && (pressureDct(block,candidate)||lowDct(block,candidate));
       if(interMode && temporalMode && dctMode && prev && recon && y+8<=h && std::getenv("BINK_INTER_AC")){
        std::array<uint8_t,64> ref{},r{},bestR{};
        DctLow d{},bestD{};unsigned limit=std::min(512u,cost[0]+4);if(intraOK)limit=std::min(limit,dctCost(candidate));
