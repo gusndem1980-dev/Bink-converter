@@ -11,6 +11,7 @@ import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.CancellationException
+import kotlin.math.pow
 
 class MainActivity : Activity() {
  private val worker = Executors.newSingleThreadExecutor()
@@ -55,7 +56,7 @@ class MainActivity : Activity() {
     override fun onStartTrackingTouch(b:SeekBar?){}; override fun onStopTrackingTouch(b:SeekBar?){}
    }) }
   }
-  label("Bink Converter — Android preview")
+  label("Bink Converter — M2.3.5.2 preview")
   pick=button("Select MP4") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type="video/mp4"; addCategory(Intent.CATEGORY_OPENABLE) },101) }
   label("Output FPS (1–60)")
   fps=EditText(this).apply { inputType=2; setText("30"); panel.addView(this) }
@@ -93,6 +94,7 @@ class MainActivity : Activity() {
    android.app.AlertDialog.Builder(this).setTitle("Lossless video").setMessage("Output can be several gigabytes, especially at 1080p60. Continue?").setNegativeButton("Cancel",null).setPositiveButton("Convert"){_,_->startConversion(true)}.show()
    return
   }
+  if(selectedMode==2 && requireNotNull(requested)*1000000>4294967295.0){status.text="Target exceeds the Bink 32-bit file limit";return}
   val q=vq.progress; val a=aq.progress; val withAudio=audio.isChecked
   ready?.parentFile?.deleteRecursively(); ready=null; cancelled.set(false); busy=true; stage=1; controls()
   worker.execute {
@@ -109,23 +111,79 @@ class MainActivity : Activity() {
     val decoded=VideoDecoder().decode(source,t,yuv,rate){cancelled.get()}
     val track=info.audio?.takeIf { withAudio }
     if(track!=null){update("Decoding audio…",25); AudioDecoder().decode(source,track,decoded,pcm){cancelled.get()}}
-    stage=2; update("Encoding Bink video…",35)
     val seconds=decoded.frames.toDouble()/rate
-    val option=when(selectedMode){
-     1 -> "kbps=${requireNotNull(requested).toInt()}"
-     2 -> {
-      val audioReserve=if(track!=null) 1411.2 else 0.0
-      val kbps=requireNotNull(requested)*8000/seconds-audioReserve
-      require(kbps in 1.0..1000000.0){"Target too small or large for duration and audio reserve"}
-      "kbps=${kbps.toInt()}"
-     }
-     3 -> "q=100"
-     else -> "q=${q.coerceAtMost(99)}"
+    val controlled=selectedMode in 1..2
+    val bytesRequested=when(selectedMode){
+     1 -> requireNotNull(requested)*1000*seconds/8
+     2 -> requireNotNull(requested)*1000000
+     else -> 0.0
     }
-    native(false,arrayOf("encode",yuv.path,video.path,decoded.width.toString(),decoded.height.toString(),rate.toString(),"1","60",option)); yuv.delete()
-    if(track!=null){stage=3;update("Encoding Bink audio…",85);native(true,arrayOf(video.path,pcm.path,output.path,"44100","2",a.toString()));pcm.delete();video.delete()}
-    else check(video.renameTo(output)){"Cannot finalize video"}
-    checkCancel(); check(output.length()>44); result=output; "Conversion complete: ${output.length()} bytes. Export BIK to save."
+    if(controlled) require(bytesRequested in (44.0+4.0*(decoded.frames+1))..4294967295.0){"Target outside Bink container limits"}
+    // The first pass estimates audio overhead; the retry uses the measured mux overhead.
+    val estimatedAudio=if(track!=null) minOf(1411.2*1000*seconds/8,bytesRequested*0.5) else 0.0
+    var requestedVideoBytes=if(selectedMode==2) bytesRequested-estimatedAudio else bytesRequested
+    fun kbps(bytes:Double)=(bytes*8/seconds/1000).coerceIn(1.0,1000000.0).toInt()
+    var currentKbps=kbps(requestedVideoBytes)
+    var bestError=Double.POSITIVE_INFINITY
+    var bestVideoBytes=0L
+    var retryFailed=false
+    for(pass in 1..(if(controlled) 2 else 1)){
+     checkCancel()
+     val trial=File(work,"trial-$pass.bik")
+     try {
+     val option=when(selectedMode){
+      1,2 -> "kbps=$currentKbps"
+      3 -> "q=100"
+      else -> "q=${q.coerceAtMost(99)}"
+     }
+     stage=2; update(if(controlled)"Encoding Bink video — pass $pass/2 ($currentKbps kbps)…" else "Encoding Bink video…",35)
+     native(false,arrayOf("encode",yuv.path,video.path,decoded.width.toString(),decoded.height.toString(),rate.toString(),"1","60",option))
+     val videoBytes=video.length()
+     if(track!=null){
+      stage=3;update("Encoding Bink audio — pass $pass…",85)
+      native(true,arrayOf(video.path,pcm.path,trial.path,"44100","2",a.toString()))
+      check(video.delete()){"Cannot clean temporary video"}
+     } else check(video.renameTo(trial)){"Cannot finalize video"}
+     checkCancel(); check(trial.length()>44)
+     val actual=if(selectedMode==1)videoBytes else trial.length()
+     val error=if(controlled)kotlin.math.abs(actual/bytesRequested-1) else 0.0
+     val measuredAudio=trial.length()-videoBytes
+     if(error<bestError){
+      java.nio.file.Files.move(trial.toPath(),output.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+      bestVideoBytes=videoBytes; bestError=error
+     } else check(trial.delete()){"Cannot clean trial"}
+     if(!controlled || error<=0.08 || pass==2)break
+     requestedVideoBytes=if(selectedMode==2)bytesRequested-measuredAudio else bytesRequested
+     if(requestedVideoBytes<=44.0+4.0*(decoded.frames+1))break
+     // Correct the rate using measured video size, bounded to avoid extreme jumps.
+     val factor=(requestedVideoBytes/videoBytes).coerceIn(0.25,4.0).pow(1.5).coerceIn(0.5,2.0)
+     val next=(currentKbps*factor).coerceIn(1.0,1000000.0).toInt()
+     if(next==currentKbps)break
+     currentKbps=next
+     } catch(e:CancellationException){throw e} catch(e:Exception){
+      checkCancel()
+      if(pass==1 || !output.exists())throw e
+      retryFailed=true
+      video.delete();File(video.path+".partial").delete();trial.delete();File(trial.path+".partial").delete()
+      break
+     }
+    }
+    yuv.delete();pcm.delete()
+    checkCancel(); check(output.length()>44); result=output
+    val videoKbps=bestVideoBytes*8.0/seconds/1000
+    val totalMB=output.length()/1000000.0
+    val details=String.format(java.util.Locale.US,"%.2f MB | Video %.0f kbps | %d fps",totalMB,videoKbps,rate)
+    val targetInfo=when(selectedMode){
+     1 -> String.format(java.util.Locale.US,"\nTarget: %.0f kbps | Deviation: %+.1f%%",requested,100*(bestVideoBytes/bytesRequested-1))
+     2 -> String.format(java.util.Locale.US,"\nTarget: %.2f MB | Deviation: %+.1f%%",requested,100*(output.length()/bytesRequested-1))
+     else -> ""
+    }
+    val warning=when {
+     retryFailed -> "\nRetry failed. Best completed output retained."
+     controlled && bestError>0.08 -> "\nTarget not reached (8% tolerance). Try another bitrate/size."
+     else -> ""
+    }
+    "Conversion complete: $details$targetInfo$warning\nExport BIK to save."
    } catch(e:CancellationException){"Conversion cancelled"} catch(e:Exception){"Conversion failed: ${e.message}"} catch(e:LinkageError){"Native library unavailable: ${e.message}"}
    finally { if(result==null)dir?.deleteRecursively() }
    val completed=result
