@@ -47,5 +47,38 @@ int main(){
  std::array<uint8_t,64> block{};block.fill(128);
  for(int i=0;i<8;++i)ref[(8+i)*w+15]=130;
  check(block,8,8,7,9);
+ // Rate-only paths must never spill into the ordinary quality presets.
+ ratePressure=0;
+ uint8_t color=0;
+ block.fill(128);
+ if(pressureFill(block,color))throw std::runtime_error("Pressure fill active in normal mode");
+ DctLow candidate{};
+ if(pressureDct(block,candidate))throw std::runtime_error("Pressure DCT active in normal mode");
+ ratePressure=80;
+ for(int i=0;i<64;++i)block[i]=i%2?120:136;
+ if(!pressureFill(block,color)||color!=128)throw std::runtime_error("Expected bounded near-flat fill");
+ for(int i=0;i<64;++i)block[i]=i%2?0:255;
+ if(pressureFill(block,color))throw std::runtime_error("High contrast must not be filled");
+ for(int j=0;j<8;j++)for(int i=0;i<8;i++)block[j*8+i]=uint8_t(32+24*i+2*j);
+ if(!pressureDct(block,candidate))throw std::runtime_error("Expected compressed gradient");
+ auto wide=reconstructAs<int>(candidate);auto pixels=reconstruct(candidate);
+ int sq=0;
+ for(int i=0;i<64;++i){
+  int delta=wide[i]-int(block[i]);
+  if(wide[i]<0||wide[i]>255||pixels[i]!=wide[i]||std::abs(delta)>35+ratePressure/2)throw std::runtime_error("Pressure DCT pixel bound");
+  sq+=delta*delta;
+ }
+ if(sq>64*(196+ratePressure*7))throw std::runtime_error("Pressure DCT MSE bound");
+ // A shifted exact match is preferred normally; the pressure path can
+ // choose a valid co-located match to save vector bits without exceeding
+ // the existing temporal error budget.
+ for(unsigned j=0;j<h;j++)for(unsigned i=0;i<w;i++)ref[j*w+i]=uint8_t(20+i*4);
+ for(int j=0;j<8;j++)for(int i=0;i<8;i++)block[j*8+i]=ref[(8+j)*w+9+i];
+ auto normal=findTemporalMatch(block,ref,w,h,8,8,35,64*196);
+ auto pressure=findTemporalMatch(block,ref,w,h,8,8,35,64*196,ratePressure);
+ if(!normal.found||normal.dx!=1||!pressure.found||pressure.dx!=0||pressure.dy!=0)throw std::runtime_error("Rate-aware center preference");
+ block.fill(255);if(findTemporalMatch(block,ref,w,h,8,8,35,64*196,ratePressure).found)throw std::runtime_error("Pressure bypassed temporal error gate");
+ ratePressure=0;
+ std::cout<<"Rate pressure bounds passed\n";
  std::cout<<checks<<" temporal comparisons passed\n";
 }
