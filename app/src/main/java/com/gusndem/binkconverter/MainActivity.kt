@@ -56,7 +56,7 @@ class MainActivity : Activity() {
     override fun onStartTrackingTouch(b:SeekBar?){}; override fun onStopTrackingTouch(b:SeekBar?){}
    }) }
   }
-  label("Bink Converter — M2.3.7 preview")
+  label("Bink Converter — M2.3.7r preview")
   pick=button("Select MP4") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type="video/mp4"; addCategory(Intent.CATEGORY_OPENABLE) },101) }
   label("Output FPS (1–60)")
   fps=EditText(this).apply { inputType=2; setText("30"); panel.addView(this) }
@@ -129,7 +129,6 @@ class MainActivity : Activity() {
     var bestVideoBytes=0L
     var retryFailed=false
     var retryLimited=false
-    var bestRateFlags=0
     var attempts=0
     for(pass in 1..(if(controlled) 2 else 1)){
      checkCancel()
@@ -157,7 +156,7 @@ class MainActivity : Activity() {
      val measuredAudio=trial.length()-videoBytes
      if(error<bestError){
       java.nio.file.Files.move(trial.toPath(),output.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-      bestVideoBytes=videoBytes; bestError=error; bestRateFlags=rateFlags
+      bestVideoBytes=videoBytes; bestError=error
      } else check(trial.delete()){"Cannot clean trial"}
      if(!controlled || error<=0.08 || pass==2)break
      requestedVideoBytes=if(selectedMode==2)bytesRequested-measuredAudio else bytesRequested
@@ -192,14 +191,13 @@ class MainActivity : Activity() {
     }
     val warning=when {
      retryFailed -> "\nRetry failed. Best completed output retained."
-     retryLimited -> "\nTarget not reached; rate limit saturated. Retry skipped."
+     retryLimited -> "\nTarget not reached; stable rate limit saturated. Retry skipped."
      controlled && bestError>0.08 -> "\nTarget not reached (8% tolerance). Try another bitrate/size."
      else -> ""
     }
-    val pressureInfo=if((bestRateFlags and 4)!=0)"\nAdaptive compression applied (fine detail may be reduced)." else ""
     val elapsed=(android.os.SystemClock.elapsedRealtime()-startedAt)/1000
     val timing=String.format(java.util.Locale.US,"\nTime: %d:%02d | Passes: %d",elapsed/60,elapsed%60,attempts)
-    "Conversion complete: $details$targetInfo$warning$pressureInfo$timing\nExport BIK to save."
+    "Conversion complete: $details$targetInfo$warning$timing\nExport BIK to save."
    } catch(e:CancellationException){"Conversion cancelled"} catch(e:Exception){"Conversion failed: ${e.message}"} catch(e:LinkageError){"Native library unavailable: ${e.message}"}
    finally { if(result==null)dir?.deleteRecursively() }
    val completed=result
