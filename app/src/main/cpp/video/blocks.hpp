@@ -11,11 +11,49 @@ inline bool qualityMode=true;
 inline bool temporalMode=false;
 inline std::atomic<uint64_t> temporalBlocks=0;
 using Pixels=std::vector<uint8_t>;
+// Pixel residuals and squared-error sums are integers. Searching the center
+// first tightens the bound early, while the original raster order breaks ties.
+struct TemporalMatch { int dx=0,dy=0; bool found=false; };
+inline TemporalMatch findTemporalMatch(const std::array<uint8_t,64>& block,const Pixels& reference,unsigned w,unsigned h,unsigned x,unsigned y,int maxDiff,int maxSq){
+ constexpr int noScore=1<<30;
+ int best=noScore,bestRank=81;
+ TemporalMatch match;
+ auto evaluate=[&](int dx,int dy){
+  const int sx=int(x)+dx,sy=int(y)+dy;
+  if(sx<0||sy<0||sx+8>int(w)||sy+8>int(h))return;
+  const int rank=(dy+4)*9+dx+4,penalty=(dx||dy)?32:0;
+  const int limit=std::min(maxSq,best-penalty-(rank<bestRank?0:1));
+  if(limit<0)return;
+  const uint8_t* ref=reference.data()+size_t(sy)*w+sx;
+  int err=0;
+  for(int j=0;j<8;++j){
+   for(int i=0;i<8;++i){
+    int delta=int(block[j*8+i])-int(ref[i]);
+    if(std::abs(delta)>maxDiff)return;
+    err+=delta*delta;
+    if(err>limit)return;
+   }
+   if(j<7)ref+=w;
+  }
+  best=err+penalty;bestRank=rank;match={dx,dy,true};
+ };
+ evaluate(0,0);
+ // No displaced candidate can beat a center match with score below 32.
+ if(best<32)return match;
+ for(int dy=-4;dy<=4;++dy)for(int dx=-4;dx<=4;++dx){
+  if(!dx&&!dy)continue;
+  evaluate(dx,dy);
+  // All displaced candidates cost at least 32. Raster order preserves ties.
+  if(best==32&&bestRank<40)return match;
+ }
+ return match;
+}
 inline unsigned countbits(unsigned n){unsigned b=0;while(n){++b;n>>=1;}return b;}
 inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pixels* prev=nullptr,Pixels* recon=nullptr){
  if(!w||!h||w%8||p.size()!=size_t(w)*h)throw std::invalid_argument("plane dimensions");
  if(recon)*recon=p;
  unsigned bw=w/8, n=countbits(bw+511), c=countbits(bw*64+511);
+ const int maxDiff=int(maxError),maxSq=int(64*maxMse);
  // Fixed tree zero: identity nibble codes; 7 bundle trees + 16 color context trees.
  for(int i=0;i<23;i++)out.put(0,4);
  std::vector<Pixels> rowTypes,rowColors,rowPatterns,rowX,rowY,rowRuns,rowFlags;
@@ -25,28 +63,25 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
   Pixels types,colors,patterns,mx,my,runs,flags;
   for(unsigned x=0;x<w;x+=8){std::array<uint8_t,64> block{};for(unsigned j=0;j<8;j++)std::memcpy(block.data()+j*8,p.data()+size_t(std::min(y+j,h-1))*w+x,8);
    // Lossy temporal prediction against reconstructed reference, bounded by preset.
-   if(temporalMode && dctMode && prev && recon && y+8<=h){
+   const bool checkedTemporal=temporalMode && dctMode && prev && recon && y+8<=h;
+   if(checkedTemporal){
     // Exact co-located match has score zero; no other candidate can beat it.
     bool exact=true;for(unsigned j=0;j<8&&exact;++j)exact=std::memcmp(block.data()+j*8,prev->data()+size_t(y+j)*w+x,8)==0;
     if(exact){types.push_back(0);++temporalBlocks;continue;}
-    int bestX=0,bestY=0; double best=1e30;
-    for(int dy=-4;dy<=4;++dy)for(int dx=-4;dx<=4;++dx){
-     int sx=int(x)+dx,sy=int(y)+dy;if(sx<0||sy<0||sx+8>int(w)||sy+8>int(h))continue;
-     double err=0;bool ok=true;for(int j=0;j<8&&ok;++j)for(int i=0;i<8;++i){int d=int(block[j*8+i])-int((*prev)[size_t(sy+j)*w+sx+i]);if(std::abs(d)>maxError){ok=false;break;}err+=d*d;if(err+((dx||dy)?32:0)>=best || err>64*maxMse){ok=false;break;}}
-     if(ok && err<=64*maxMse){double score=err+((dx||dy)?32:0);if(score<best){best=score;bestX=dx;bestY=dy;}}
-    }
-    if(best<1e30){types.push_back((bestX||bestY)?2:0);if(bestX||bestY){mx.push_back(uint8_t(int8_t(bestX)));my.push_back(uint8_t(int8_t(bestY)));}for(int j=0;j<8;++j)std::memcpy(recon->data()+size_t(y+j)*w+x,prev->data()+size_t(int(y)+bestY+j)*w+int(x)+bestX,8);++temporalBlocks;continue;}
+    const auto match=findTemporalMatch(block,*prev,w,h,x,y,maxDiff,maxSq);
+    if(match.found){const int bestX=match.dx,bestY=match.dy;types.push_back((bestX||bestY)?2:0);if(bestX||bestY){mx.push_back(uint8_t(int8_t(bestX)));my.push_back(uint8_t(int8_t(bestY)));}for(int j=0;j<8;++j)std::memcpy(recon->data()+size_t(y+j)*w+x,prev->data()+size_t(int(y)+bestY+j)*w+int(x)+bestX,8);++temporalBlocks;continue;}
    }
    if(interMode && temporalMode && dctMode && prev && recon && y+8<=h){
     std::array<uint8_t,64> ref{},r{};for(unsigned j=0;j<8;j++)std::memcpy(ref.data()+j*8,prev->data()+size_t(y+j)*w+x,8);
     DctLow d{};if(interDC(block,ref,d,r)){if(std::any_of(d.ac.begin(),d.ac.end(),[](int v){return v!=0;}))++interACBlocks;types.push_back(7);inter.push_back(d);mx.push_back(0);my.push_back(0);for(unsigned j=0;j<8;j++)std::memcpy(recon->data()+size_t(y+j)*w+x,r.data()+j*8,8);++interBlocks;continue;}
    }
-   bool same=prev!=nullptr; if(same)for(unsigned j=0;j<8&&same;j++)same=std::memcmp(block.data()+j*8,prev->data()+size_t(std::min(y+j,h-1))*w+x,8)==0; if(same){types.push_back(0);continue;}
+   // A rejected exhaustive temporal search also rules out exact matches.
+   bool same=prev!=nullptr && !checkedTemporal; if(same)for(unsigned j=0;j<8&&same;j++)same=std::memcmp(block.data()+j*8,prev->data()+size_t(std::min(y+j,h-1))*w+x,8)==0; if(same){types.push_back(0);continue;}
    bool flat=std::all_of(block.begin(),block.end(),[&](uint8_t v){return v==block[0];});if(flat){types.push_back(6);colors.push_back(block[0]);}else{
     auto other=*std::find_if(block.begin(),block.end(),[&](uint8_t v){return v!=block[0];});
     bool two=std::all_of(block.begin(),block.end(),[&](uint8_t v){return v==block[0]||v==other;});
      bool found=false;
-     if(prev && y+8<=h && (qualityMode || !two)){
+     if(prev && !checkedTemporal && y+8<=h && (qualityMode || !two)){
       int radius=qualityMode?4:2;
       for(int dy=-radius;dy<=radius&&!found;++dy)for(int dx=-radius;dx<=radius&&!found;++dx){
        int sx=int(x)+dx,sy=int(y)+dy;
