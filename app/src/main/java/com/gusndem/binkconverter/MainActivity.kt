@@ -56,7 +56,7 @@ class MainActivity : Activity() {
     override fun onStartTrackingTouch(b:SeekBar?){}; override fun onStopTrackingTouch(b:SeekBar?){}
    }) }
   }
-  label("Bink Converter — M2.3.6 preview")
+  label("Bink Converter — M2.3.7 preview")
   pick=button("Select MP4") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type="video/mp4"; addCategory(Intent.CATEGORY_OPENABLE) },101) }
   label("Output FPS (1–60)")
   fps=EditText(this).apply { inputType=2; setText("30"); panel.addView(this) }
@@ -98,6 +98,7 @@ class MainActivity : Activity() {
   val q=vq.progress; val a=aq.progress; val withAudio=audio.isChecked
   ready?.parentFile?.deleteRecursively(); ready=null; cancelled.set(false); busy=true; stage=1; controls()
   worker.execute {
+   val startedAt=android.os.SystemClock.elapsedRealtime()
    var dir:File?=null; var result:File?=null
    val message=try {
     val work=java.nio.file.Files.createTempDirectory(cacheDir.toPath(),"bink-").toFile(); dir=work
@@ -127,8 +128,12 @@ class MainActivity : Activity() {
     var bestError=Double.POSITIVE_INFINITY
     var bestVideoBytes=0L
     var retryFailed=false
+    var retryLimited=false
+    var bestRateFlags=0
+    var attempts=0
     for(pass in 1..(if(controlled) 2 else 1)){
      checkCancel()
+     attempts=pass
      val trial=File(work,"trial-$pass.bik")
      try {
      val option=when(selectedMode){
@@ -139,6 +144,7 @@ class MainActivity : Activity() {
      stage=2; update(if(controlled)"Encoding Bink video — pass $pass/2 ($currentKbps kbps)…" else "Encoding Bink video…",35)
      native(false,arrayOf("encode",yuv.path,video.path,decoded.width.toString(),decoded.height.toString(),rate.toString(),"1","60",option))
      val videoBytes=video.length()
+     val rateFlags=if(controlled)NativeBridge.rateFlags() else 0
      if(!controlled)yuv.delete()
      if(track!=null){
       stage=3;update(if(controlled)"Encoding Bink audio — pass $pass…" else "Encoding Bink audio…",85)
@@ -151,11 +157,16 @@ class MainActivity : Activity() {
      val measuredAudio=trial.length()-videoBytes
      if(error<bestError){
       java.nio.file.Files.move(trial.toPath(),output.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-      bestVideoBytes=videoBytes; bestError=error
+      bestVideoBytes=videoBytes; bestError=error; bestRateFlags=rateFlags
      } else check(trial.delete()){"Cannot clean trial"}
      if(!controlled || error<=0.08 || pass==2)break
      requestedVideoBytes=if(selectedMode==2)bytesRequested-measuredAudio else bytesRequested
      if(requestedVideoBytes<=44.0+4.0*(decoded.frames+1))break
+     // A pass spent at least 90% of its frames AND payload at a bound.
+     // Retrying farther in the same direction is unlikely to improve enough.
+     if(((rateFlags and 1)!=0 && requestedVideoBytes<videoBytes) || ((rateFlags and 2)!=0 && requestedVideoBytes>videoBytes)){
+      retryLimited=true; break
+     }
      // Correct the rate using measured video size, bounded to avoid extreme jumps.
      val factor=(requestedVideoBytes/videoBytes).coerceIn(0.25,4.0).pow(1.5).coerceIn(0.5,2.0)
      val next=(currentKbps*factor).coerceIn(1.0,1000000.0).toInt()
@@ -181,10 +192,14 @@ class MainActivity : Activity() {
     }
     val warning=when {
      retryFailed -> "\nRetry failed. Best completed output retained."
+     retryLimited -> "\nTarget not reached; rate limit saturated. Retry skipped."
      controlled && bestError>0.08 -> "\nTarget not reached (8% tolerance). Try another bitrate/size."
      else -> ""
     }
-    "Conversion complete: $details$targetInfo$warning\nExport BIK to save."
+    val pressureInfo=if((bestRateFlags and 4)!=0)"\nAdaptive compression applied (fine detail may be reduced)." else ""
+    val elapsed=(android.os.SystemClock.elapsedRealtime()-startedAt)/1000
+    val timing=String.format(java.util.Locale.US,"\nTime: %d:%02d | Passes: %d",elapsed/60,elapsed%60,attempts)
+    "Conversion complete: $details$targetInfo$warning$pressureInfo$timing\nExport BIK to save."
    } catch(e:CancellationException){"Conversion cancelled"} catch(e:Exception){"Conversion failed: ${e.message}"} catch(e:LinkageError){"Native library unavailable: ${e.message}"}
    finally { if(result==null)dir?.deleteRecursively() }
    val completed=result
