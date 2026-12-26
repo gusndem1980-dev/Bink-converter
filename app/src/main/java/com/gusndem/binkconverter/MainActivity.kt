@@ -139,8 +139,9 @@ class MainActivity : Activity() {
      stage=2; update(if(controlled)"Encoding Bink video — pass $pass/2 ($currentKbps kbps)…" else "Encoding Bink video…",35)
      native(false,arrayOf("encode",yuv.path,video.path,decoded.width.toString(),decoded.height.toString(),rate.toString(),"1","60",option))
      val videoBytes=video.length()
+     if(!controlled)yuv.delete()
      if(track!=null){
-      stage=3;update("Encoding Bink audio — pass $pass…",85)
+      stage=3;update(if(controlled)"Encoding Bink audio — pass $pass…" else "Encoding Bink audio…",85)
       native(true,arrayOf(video.path,pcm.path,trial.path,"44100","2",a.toString()))
       check(video.delete()){"Cannot clean temporary video"}
      } else check(video.renameTo(trial)){"Cannot finalize video"}
