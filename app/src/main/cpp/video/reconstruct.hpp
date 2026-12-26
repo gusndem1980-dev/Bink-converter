@@ -10,9 +10,11 @@ inline std::array<int,8> butterfly(const std::array<int,8>& s){
  int j=e+g,k=bmul(3784,f+h),l=bmul(-5352,f)-j+k,m=bmul(2896,g-e)-l,n=bmul(2217,h)+m-k;
  return {a+c+j,b+d-c+l,b-d+c+m,a-c-n,a-c+n,b-d+c-m,b+d-c-l,a+c-j};
 }
-inline std::array<uint8_t,64> reconstruct(const DctLow& d){
- std::array<int,64> c{},t{};std::array<uint8_t,64> p{};
+template<class Pixel> inline std::array<Pixel,64> reconstructAs(const DctLow& d){
+ std::array<int,64> c{},t{};std::array<Pixel,64> p{};
  for(int k=0;k<64;k++)c[scanD[k]]=floorShift(int64_t(k?d.ac[k-1]:int(d.dc))*quantTable[d.quant][k],11);
  for(int x=0;x<8;x++){std::array<int,8> s{};for(int y=0;y<8;y++)s[y]=c[y*8+x];auto r=butterfly(s);for(int y=0;y<8;y++)t[y*8+x]=r[y];}
- for(int y=0;y<8;y++){std::array<int,8> s{};for(int x=0;x<8;x++)s[x]=t[y*8+x];auto r=butterfly(s);for(int x=0;x<8;x++)p[y*8+x]=uint8_t(floorShift(r[x]+127,8));}return p;
+ for(int y=0;y<8;y++){std::array<int,8> s{};for(int x=0;x<8;x++)s[x]=t[y*8+x];auto r=butterfly(s);for(int x=0;x<8;x++)p[y*8+x]=Pixel(floorShift(r[x]+127,8));}return p;
 }
+
+inline std::array<uint8_t,64> reconstruct(const DctLow& d){return reconstructAs<uint8_t>(d);}
