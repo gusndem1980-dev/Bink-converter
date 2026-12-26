@@ -1,0 +1,21 @@
+#include <jni.h>
+#include <atomic>
+#include <mutex>
+#include <string>
+#include <vector>
+#include <stdexcept>
+#include "control.hpp"
+int bink_video_main(int,char**);
+int bink_audio_main(int,char**);
+static std::mutex gate;
+static std::atomic<bool> cancelled{false};
+static std::atomic<int> progress{0};
+void bink_checkpoint(unsigned done,unsigned total){if(cancelled.load())throw std::runtime_error("cancelled");progress.store(total?int(100ull*done/total):0);}
+extern "C" JNIEXPORT jint JNICALL Java_com_gusndem_binkconverter_NativeBridge_run(JNIEnv* e,jobject,jboolean audio,jobjectArray args){
+ std::unique_lock<std::mutex> lock(gate,std::try_to_lock);if(!lock.owns_lock())return 2;
+ cancelled=false;progress=0;std::vector<std::string> strings{audio?"audio":"video"};
+ if(!args)return 1;for(jsize i=0;i<e->GetArrayLength(args);++i){auto s=(jstring)e->GetObjectArrayElement(args,i);if(!s)return 1;const char* p=e->GetStringUTFChars(s,nullptr);if(!p)return 1;strings.emplace_back(p);e->ReleaseStringUTFChars(s,p);e->DeleteLocalRef(s);}
+ std::vector<char*> argv;for(auto& s:strings)argv.push_back(s.data());int rc=audio?bink_audio_main(argv.size(),argv.data()):bink_video_main(argv.size(),argv.data());if(rc==0)progress=100;return rc==0?0:cancelled.load()?130:rc;
+}
+extern "C" JNIEXPORT void JNICALL Java_com_gusndem_binkconverter_NativeBridge_cancel(JNIEnv*,jobject){cancelled=true;}
+extern "C" JNIEXPORT jint JNICALL Java_com_gusndem_binkconverter_NativeBridge_progress(JNIEnv*,jobject){return progress.load();}

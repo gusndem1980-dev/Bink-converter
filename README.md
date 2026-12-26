@@ -1,2 +1,2 @@
-# Bink-converter
-Native Android MP4 to Bink Video Converter
+# M2.0.6 Android conversion preview
+Select MP4 using SAF, choose integer FPS and video/audio quality, convert, then export via SAF. Original resolution only (landscape up to 1920x1080), rotation unsupported. Audio optional, stereo 44100. Temporary YUV/PCM in cache; storage preflight is an estimate, not a guarantee. Native progress is polled; decode stages are approximate. Cancellation during native startup is retried by polling. Export cannot be cancelled and a failed provider write may leave a partial destination. Activity-bound job, not a foreground service. No Android SDK/NDK validation performed here. GitHub Actions builds ARM64 debug APK with Gradle 8.9. No Python or FFmpeg in Android runtime. Baseline desktop sources retained separately. LGPL notices retained; review distribution obligations before release.
