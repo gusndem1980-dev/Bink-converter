@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include "control.hpp"
 int bink_video_main(int,char**);
+int bink_video_rate_flags();
 int bink_audio_main(int,char**);
 static std::mutex gate;
 static std::atomic<bool> cancelled{false};
@@ -26,3 +27,5 @@ extern "C" JNIEXPORT jint JNICALL Java_com_gusndem_binkconverter_NativeBridge_ru
 }
 extern "C" JNIEXPORT void JNICALL Java_com_gusndem_binkconverter_NativeBridge_cancel(JNIEnv*,jobject){cancelled=true;}
 extern "C" JNIEXPORT jint JNICALL Java_com_gusndem_binkconverter_NativeBridge_progress(JNIEnv*,jobject){return progress.load();}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_gusndem_binkconverter_NativeBridge_rateFlags(JNIEnv*,jobject){return bink_video_rate_flags();}
