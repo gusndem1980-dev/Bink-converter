@@ -26,6 +26,9 @@ class MainActivity : Activity() {
  private lateinit var cancel: Button
  private lateinit var export: Button
  private lateinit var fps: EditText
+ private lateinit var mode: Spinner
+ private lateinit var target: EditText
+ private lateinit var targetLabel: TextView
  private lateinit var vq: SeekBar
  private lateinit var aq: SeekBar
  private lateinit var audio: CheckBox
@@ -56,6 +59,10 @@ class MainActivity : Activity() {
   pick=button("Select MP4") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type="video/mp4"; addCategory(Intent.CATEGORY_OPENABLE) },101) }
   label("Output FPS (1–60)")
   fps=EditText(this).apply { inputType=2; setText("30"); panel.addView(this) }
+  label("Video encoding mode")
+  mode=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,arrayOf("Quality","Video bitrate (kbps)","Target file size (MB, approximate)")); panel.addView(this) }
+  targetLabel=label("Target video bitrate (kbps)")
+  target=EditText(this).apply { inputType=8194; setText("5000"); panel.addView(this) }
   vq=slider("Video quality",50); aq=slider("Audio quality",100)
   audio=CheckBox(this).apply { text="Include audio (44.1 kHz stereo)"; isChecked=true; panel.addView(this) }
   convert=button("Convert to BIK") { startConversion() }
@@ -63,15 +70,25 @@ class MainActivity : Activity() {
   export=button("Export BIK") { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply { type="application/octet-stream"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_TITLE,"converted.bik") },102) }
   progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100; panel.addView(this) }
   status=label("Select an MP4 to begin.")
+  mode.onItemSelectedListener=object:AdapterView.OnItemSelectedListener {
+   override fun onNothingSelected(parent:AdapterView<*>?){}
+   override fun onItemSelected(parent:AdapterView<*>?,view:android.view.View?,position:Int,id:Long){
+    targetLabel.text=if(position==2)"Approximate total size (decimal MB)" else "Target video bitrate (kbps)"
+    target.setText(if(position==2)"7" else "5000")
+    controls()
+   }
+  }
   setContentView(ScrollView(this).apply { addView(panel) }); controls(); handler.post(tick)
  }
- private fun controls(){ pick.isEnabled=!busy; convert.isEnabled=!busy && input!=null; cancel.isEnabled=busy && stage!=4; export.isEnabled=!busy && ready!=null; fps.isEnabled=!busy; vq.isEnabled=!busy; aq.isEnabled=!busy; audio.isEnabled=!busy }
+ private fun controls(){ pick.isEnabled=!busy; convert.isEnabled=!busy && input!=null; cancel.isEnabled=busy && stage!=4; export.isEnabled=!busy && ready!=null; fps.isEnabled=!busy; mode.isEnabled=!busy; target.isEnabled=!busy && mode.selectedItemPosition!=0; target.visibility=if(mode.selectedItemPosition==0)android.view.View.GONE else android.view.View.VISIBLE; targetLabel.visibility=target.visibility; vq.isEnabled=!busy && mode.selectedItemPosition==0; aq.isEnabled=!busy; audio.isEnabled=!busy }
  private fun checkCancel(){ if(cancelled.get() || Thread.currentThread().isInterrupted) throw CancellationException() }
  private fun update(s:String,p:Int){runOnUiThread { if(!isDestroyed){status.text=s; progress.progress=p} }}
  private fun native(isAudio:Boolean,args:Array<String>){checkCancel(); val rc=NativeBridge.run(isAudio,args); checkCancel(); check(rc==0){"Native encoder failed ($rc)"} }
  private fun startConversion(){
   val uri=input?:return; val rate=fps.text.toString().toIntOrNull()
   if(rate==null || rate !in 1..60){status.text="FPS must be 1–60";return}
+  val selectedMode=mode.selectedItemPosition; val requested=target.text.toString().toDoubleOrNull()
+  if(selectedMode!=0 && (requested==null || !requested.isFinite() || requested<=0 || requested>1000000 || (selectedMode==1 && requested<1))){status.text="Invalid target";return}
   val q=vq.progress; val a=aq.progress; val withAudio=audio.isChecked
   ready?.parentFile?.deleteRecursively(); ready=null; cancelled.set(false); busy=true; stage=1; controls()
   worker.execute {
@@ -89,7 +106,18 @@ class MainActivity : Activity() {
     val track=info.audio?.takeIf { withAudio }
     if(track!=null){update("Decoding audio…",25); AudioDecoder().decode(source,track,decoded,pcm){cancelled.get()}}
     stage=2; update("Encoding Bink video…",35)
-    native(false,arrayOf("encode",yuv.path,video.path,decoded.width.toString(),decoded.height.toString(),rate.toString(),"1","60","q=$q")); yuv.delete()
+    val seconds=decoded.frames.toDouble()/rate
+    val option=when(selectedMode){
+     1 -> "kbps=${requireNotNull(requested).toInt()}"
+     2 -> {
+      val audioReserve=if(track!=null) 1411.2 else 0.0
+      val kbps=requireNotNull(requested)*8000/seconds-audioReserve
+      require(kbps in 1.0..1000000.0){"Target too small or large for duration and audio reserve"}
+      "kbps=${kbps.toInt()}"
+     }
+     else -> "q=$q"
+    }
+    native(false,arrayOf("encode",yuv.path,video.path,decoded.width.toString(),decoded.height.toString(),rate.toString(),"1","60",option)); yuv.delete()
     if(track!=null){stage=3;update("Encoding Bink audio…",85);native(true,arrayOf(video.path,pcm.path,output.path,"44100","2",a.toString()));pcm.delete();video.delete()}
     else check(video.renameTo(output)){"Cannot finalize video"}
     checkCancel(); check(output.length()>44); result=output; "Conversion complete: ${output.length()} bytes. Export BIK to save."
