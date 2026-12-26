@@ -4,6 +4,8 @@
 inline bool interMode=false;
 // Explicit, opt-in Android/CLI residual experiment. Does not enable legacy DC-first or motion-search paths.
 inline bool interPreviewMode=false;
+inline bool interMotionPreviewMode=false;
+inline std::atomic<uint64_t> interMotionBlocks=0;
 inline std::atomic<uint64_t> interBlocks=0;
 // Quantizer zero DC multiplier is 65536 (FFmpeg binkdata.h).
 inline bool interDC(const std::array<uint8_t,64>& src,const std::array<uint8_t,64>& ref,DctLow& d,std::array<uint8_t,64>& r){
@@ -68,3 +70,4 @@ inline bool previewResidual(const std::array<uint8_t,64>& src,const std::array<u
  if(!interAC(src,ref,d,r,cap,errorCap,mseCap,true))return false;
  hasAC=true;return true;
 }
+

@@ -8,4 +8,5 @@ object NativeBridge {
  external fun rateFlags(): Int
  external fun interBlocks(): Long
  external fun interAcBlocks(): Long
+ external fun interMotionBlocks(): Long
 }

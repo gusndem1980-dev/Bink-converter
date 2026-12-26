@@ -71,5 +71,31 @@ int main(){
  // A changed textured block is never accepted unless it reconstructs exactly.
  if(previewResidual(target,base,512,d,decoded,ac)&&target!=decoded)throw std::runtime_error("Preview ignored lossless bound");
  std::cout<<"Preview DC/AC, peak/MSE and cost gates passed\n";
+ // A translated block with a brightness shift requires a corrected motion
+ // prediction, not an uncorrected copy of either the old or displaced block.
+ maxQuant=15;maxError=35;maxMse=196;
+ for(auto &v:ref)v=uint8_t(60+rng()%120);
+ for(auto test:std::array<std::array<int,4>,5>{{{8,8,3,-2},{8,8,-3,2},{0,0,4,3},{24,16,-4,-4},{8,8,-1,-1}}}){
+  const int x=test[0],y=test[1],dx=test[2],dy=test[3];
+  for(int j=0;j<8;j++)for(int i=0;i<8;i++){base[j*8+i]=ref[size_t(y+dy+j)*w+x+dx+i];target[j*8+i]=base[j*8+i]+25;}
+  if(findTemporalMatch(target,ref,w,h,x,y,35,64*196).found)throw std::runtime_error("Expected uncorrected motion rejection");
+  const auto match=findResidualMotion(target,ref,w,h,x,y);
+  if(!match.found||match.dx!=dx||match.dy!=dy)throw std::runtime_error("Corrected motion vector mismatch");
+  if(!previewResidual(target,base,512,d,decoded,ac)||ac)throw std::runtime_error("Expected corrected DC motion residual");
+  bounded();
+ }
+ std::fill(ref.begin(),ref.end(),128);target.fill(150);
+ if(findResidualMotion(target,ref,w,h,0,0).found)throw std::runtime_error("Constant residual should not need motion search");
+ if(findResidualMotion(target,ref,w,h,0,h-4).found)throw std::runtime_error("Motion search should reject a partial block");
+ std::cout<<"Corrected motion vectors, edges and reconstruction bounds passed\n";
+ // The sampled ranking must be architecture-independent.
+ for(unsigned n=0;n<1000;n++){
+  for(auto &v:target)v=uint8_t(rng()%256);
+  for(auto &v:ref)v=uint8_t(rng()%256);
+  const unsigned x=rng()%(w-7),y=rng()%(h-7);
+  const uint8_t* r=ref.data()+size_t(y)*w+x;
+  if(motionScoreSample(target.data(),r,w,true)!=motionScoreSample(target.data(),r,w,false))throw std::runtime_error("Sampled SIMD motion score mismatch");
+ }
+ std::cout<<"1000 sampled motion-score comparisons passed\n";
 }
 

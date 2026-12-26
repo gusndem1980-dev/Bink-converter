@@ -13,6 +13,7 @@ int bink_video_main(int,char**);
 int bink_video_rate_flags();
 uint64_t bink_video_inter_blocks();
 uint64_t bink_video_inter_ac_blocks();
+uint64_t bink_video_inter_motion_blocks();
 int bink_audio_main(int,char**);
 static std::mutex gate;
 static std::atomic<bool> cancelled{false};
@@ -35,3 +36,5 @@ extern "C" JNIEXPORT jint JNICALL Java_com_gusndem_binkconverter_NativeBridge_ra
 
 extern "C" JNIEXPORT jlong JNICALL Java_com_gusndem_binkconverter_NativeBridge_interBlocks(JNIEnv*,jobject){return static_cast<jlong>(bink_video_inter_blocks());}
 extern "C" JNIEXPORT jlong JNICALL Java_com_gusndem_binkconverter_NativeBridge_interAcBlocks(JNIEnv*,jobject){return static_cast<jlong>(bink_video_inter_ac_blocks());}
+
+extern "C" JNIEXPORT jlong JNICALL Java_com_gusndem_binkconverter_NativeBridge_interMotionBlocks(JNIEnv*,jobject){return static_cast<jlong>(bink_video_inter_motion_blocks());}

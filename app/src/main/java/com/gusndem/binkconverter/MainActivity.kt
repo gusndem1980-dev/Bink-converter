@@ -57,7 +57,7 @@ class MainActivity : Activity() {
     override fun onStartTrackingTouch(b:SeekBar?){}; override fun onStopTrackingTouch(b:SeekBar?){}
    }) }
   }
-  label("Bink Converter — M2.3.8 preview")
+  label("Bink Converter — M2.3.9 preview")
   pick=button("Select MP4") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type="video/mp4"; addCategory(Intent.CATEGORY_OPENABLE) },101) }
   label("Output FPS (1–60)")
   fps=EditText(this).apply { inputType=2; setText("30"); panel.addView(this) }
@@ -66,7 +66,7 @@ class MainActivity : Activity() {
   targetLabel=label("Target video bitrate (kbps)")
   target=EditText(this).apply { inputType=8194; setText("5000"); panel.addView(this) }
   vq=slider("Video quality",50); aq=slider("Audio quality",100)
-  experimentalInter=CheckBox(this).apply { text="Experimental Inter DCT (test)"; isChecked=false; panel.addView(this) }
+  experimentalInter=CheckBox(this).apply { text="Experimental Motion Inter DCT (test)"; isChecked=false; panel.addView(this) }
    audio=CheckBox(this).apply { text="Include audio (44.1 kHz stereo)"; isChecked=true; panel.addView(this) }
   convert=button("Convert to BIK") { startConversion() }
   cancel=button("Cancel") { cancelled.set(true); if(stage in 2..3) runCatching { NativeBridge.cancel() }; status.text="Cancelling…" }
@@ -132,6 +132,7 @@ class MainActivity : Activity() {
     var bestVideoBytes=0L
      var bestInterBlocks=0L
      var bestInterAC=0L
+     var bestInterMotion=0L
     var retryFailed=false
     var retryLimited=false
     var attempts=0
@@ -141,7 +142,7 @@ class MainActivity : Activity() {
      val trial=File(work,"trial-$pass.bik")
      try {
      val option=when(selectedMode){
-      1,2 -> if(useInter) "inter-kbps=$currentKbps" else "kbps=$currentKbps"
+      1,2 -> if(useInter) "motion-kbps=$currentKbps" else "kbps=$currentKbps"
       3 -> "q=100"
       else -> "q=${q.coerceAtMost(99)}"
      }
@@ -151,6 +152,7 @@ class MainActivity : Activity() {
      val rateFlags=if(controlled)NativeBridge.rateFlags() else 0
       val trialInterBlocks=if(useInter)NativeBridge.interBlocks() else 0L
       val trialInterAC=if(useInter)NativeBridge.interAcBlocks() else 0L
+      val trialInterMotion=if(useInter)NativeBridge.interMotionBlocks() else 0L
      if(!controlled)yuv.delete()
      if(track!=null){
       stage=3;update(if(controlled)"Encoding Bink audio — pass $pass…" else "Encoding Bink audio…",85)
@@ -164,7 +166,7 @@ class MainActivity : Activity() {
      if(error<bestError){
       java.nio.file.Files.move(trial.toPath(),output.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
       bestVideoBytes=videoBytes; bestError=error
-       bestInterBlocks=trialInterBlocks; bestInterAC=trialInterAC
+       bestInterBlocks=trialInterBlocks; bestInterAC=trialInterAC; bestInterMotion=trialInterMotion
      } else check(trial.delete()){"Cannot clean trial"}
      if(!controlled || error<=0.08 || pass==2)break
      requestedVideoBytes=if(selectedMode==2)bytesRequested-measuredAudio else bytesRequested
@@ -205,7 +207,7 @@ class MainActivity : Activity() {
     }
     val elapsed=(android.os.SystemClock.elapsedRealtime()-startedAt)/1000
     val timing=String.format(java.util.Locale.US,"\nTime: %d:%02d | Passes: %d",elapsed/60,elapsed%60,attempts)
-    val interInfo=if(useInter) "\nInter DCT (test): $bestInterBlocks blocks | AC: $bestInterAC" else ""
+    val interInfo=if(useInter) "\nInter DCT (test): $bestInterBlocks blocks | AC: $bestInterAC\nMotion residual: $bestInterMotion blocks" else ""
     "Conversion complete: $details$targetInfo$warning$timing$interInfo\nExport BIK to save."
    } catch(e:CancellationException){"Conversion cancelled"} catch(e:Exception){"Conversion failed: ${e.message}"} catch(e:LinkageError){"Native library unavailable: ${e.message}"}
    finally { if(result==null)dir?.deleteRecursively() }

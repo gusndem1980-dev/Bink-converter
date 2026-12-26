@@ -48,6 +48,43 @@ inline TemporalMatch findTemporalMatch(const std::array<uint8_t,64>& block,const
  }
  return match;
 }
+// Rank corrected motion candidates by residual variance, not by uncorrected
+// pixel error. A DC offset may be cheap to transmit; a stale match is not.
+// The final transform candidate still has to pass the same reconstruction
+// bounds and cost gate as the co-located Inter DCT preview.
+inline TemporalMatch findResidualMotion(const std::array<uint8_t,64>& block,const Pixels& reference,unsigned w,unsigned h,unsigned x,unsigned y){
+ if(x+8>w||y+8>h)return {};
+ const long center=motionScore(block.data(),reference.data()+size_t(y)*w+x,w,true);
+ // A nearly constant residual needs no displaced search.
+ if(center<=4096)return {};
+ // Screen every legal vector using four rows, then compare the three
+ // strongest candidates using the complete block. No sampled candidate
+ // is ever emitted without the full residual reconstruction checks.
+ struct Ranked{long score;int dx,dy;};
+ std::array<Ranked,3> shortlist{{{1L<<30,0,0},{1L<<30,0,0},{1L<<30,0,0}}};
+ for(int dy=-4;dy<=4;++dy)for(int dx=-4;dx<=4;++dx){
+  if(!dx&&!dy)continue;
+  int sx=int(x)+dx,sy=int(y)+dy;
+  if(sx<0||sy<0||sx+8>int(w)||sy+8>int(h))continue;
+  const long score=motionScoreSample(block.data(),reference.data()+size_t(sy)*w+sx,w,true)
+    +256*(std::abs(dx)+std::abs(dy));
+  for(unsigned i=0;i<shortlist.size();i++)if(score<shortlist[i].score){
+   for(unsigned j=shortlist.size()-1;j>i;j--)shortlist[j]=shortlist[j-1];
+   shortlist[i]={score,dx,dy};break;
+  }
+ }
+ TemporalMatch best;long bestScore=center;
+ for(auto candidate:shortlist){
+  if(candidate.score==(1L<<30))continue;
+  int dx=candidate.dx,dy=candidate.dy;
+  long score=motionScore(block.data(),reference.data()+size_t(int(y)+dy)*w+int(x)+dx,w,true)
+    +256*(std::abs(dx)+std::abs(dy));
+  if(score<bestScore){bestScore=score;best={dx,dy,true};}
+ }
+ // Transform only a materially better candidate, not minor noise fluctuations.
+ if(int64_t(bestScore)*10>=int64_t(center)*9)return {};
+ return best;
+}
 inline unsigned countbits(unsigned n){unsigned b=0;while(n){++b;n>>=1;}return b;}
 inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pixels* prev=nullptr,Pixels* recon=nullptr){
  if(!w||!h||w%8||p.size()!=size_t(w)*h)throw std::invalid_argument("plane dimensions");
@@ -102,10 +139,27 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
        for(unsigned j=0;j<8;j++)std::memcpy(ref.data()+j*8,prev->data()+size_t(y+j)*w+x,8);
        unsigned limit=std::min(512u,cost[0]+4);if(intraOK)limit=std::min(limit,dctCost(candidate));
        bool hasAC=false;
-       if(previewResidual(block,ref,limit,d,r,hasAC)){
-        types.push_back(7);inter.push_back(d);mx.push_back(0);my.push_back(0);
+       bool selected=previewResidual(block,ref,limit,d,r,hasAC);
+       int bx=0,by=0;
+       if(interMotionPreviewMode && limit>120 && (!selected||dctCost(d)>48)){
+        const auto motion=findResidualMotion(block,*prev,w,h,x,y);
+        if(motion.found){
+         for(unsigned j=0;j<8;j++)std::memcpy(ref.data()+j*8,prev->data()+size_t(int(y)+motion.dy+j)*w+int(x)+motion.dx,8);
+         DctLow md{};std::array<uint8_t,64> mr{};bool mac=false;
+         // Keep the co-located candidate unless displaced residual saves at
+         // least eight additional estimated bits, and passes exact checks.
+         // Require an 80-bit total margin over intra/run/raw for motion to
+         // account for vector bundles and changing future references.
+         const unsigned motionLimit=selected?std::min(limit-40,dctCost(d)+32):limit-40;
+         if(previewResidual(block,ref,motionLimit,md,mr,mac)){
+          d=md;r=mr;hasAC=mac;selected=true;bx=motion.dx;by=motion.dy;
+         }
+        }
+       }
+       if(selected){
+        types.push_back(7);inter.push_back(d);mx.push_back(uint8_t(int8_t(bx)));my.push_back(uint8_t(int8_t(by)));
         for(unsigned j=0;j<8;j++)std::memcpy(recon->data()+size_t(y+j)*w+x,r.data()+j*8,8);
-        ++interBlocks;if(hasAC)++interACBlocks;++interQuantUsed[d.quant];continue;
+        ++interBlocks;if(hasAC)++interACBlocks;if(bx||by)++interMotionBlocks;++interQuantUsed[d.quant];continue;
        }
       }
       if(interMode && !interPreviewMode && temporalMode && dctMode && prev && recon && y+8<=h && std::getenv("BINK_INTER_AC")){
@@ -171,3 +225,4 @@ inline Pixels parallelFrame(const Pixels& y,const Pixels& u,const Pixels& v,unsi
 inline Pixels frame(const Pixels& y,const Pixels& u,const Pixels& v,unsigned w,unsigned h,Pixels* ry=nullptr,Pixels* ru=nullptr,Pixels* rv=nullptr){if(std::getenv("BINK_PARALLEL_PLANES"))return parallelFrame(y,u,v,w,h,nullptr,nullptr,nullptr,ry,ru,rv);BitWriter b;b.put(0,32);plane(b,y,w,h,nullptr,ry);plane(b,v,w/2,h/2,nullptr,rv);plane(b,u,w/2,h/2,nullptr,ru);return b.bytes();}
 
 inline Pixels deltaframe(const Pixels& y,const Pixels& u,const Pixels& v,unsigned w,unsigned h,const Pixels& py,const Pixels& pu,const Pixels& pv,Pixels* ry=nullptr,Pixels* ru=nullptr,Pixels* rv=nullptr){if(std::getenv("BINK_PARALLEL_PLANES"))return parallelFrame(y,u,v,w,h,&py,&pu,&pv,ry,ru,rv);BitWriter b;b.put(0,32);plane(b,y,w,h,&py,ry);plane(b,v,w/2,h/2,&pv,rv);plane(b,u,w/2,h/2,&pu,ru);return b.bytes();}
+
