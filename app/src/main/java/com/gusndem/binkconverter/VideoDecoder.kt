@@ -7,6 +7,11 @@ import android.media.MediaFormat
 import java.io.File
 import java.util.concurrent.CancellationException
 
+// MediaCodec timestamps are integer microseconds. A rounded 60 fps timestamp
+// such as 16667 us must not cause the preceding frame to be emitted twice.
+internal fun frameBeforeTimestamp(frame: Int, fps: Int, timestampUs: Long): Boolean =
+    frame.toLong()*1000000L + fps < timestampUs*fps
+
 /** Bounded-memory decode to a seekable YUV spool for the existing native encoder. */
 class VideoDecoder {
     data class Result(val width: Int, val height: Int, val frames: Int, val fps: Int, val firstPtsUs: Long)
@@ -20,7 +25,30 @@ class VideoDecoder {
             val p = image.planes[i]; val b = p.buffer.duplicate(); val s = if (i == 0) 1 else 2
             val w = r.width()/s; val h = r.height()/s
             val base = b.position() + r.top/s*p.rowStride + r.left/s*p.pixelStride
-            for (y in 0 until h) for (x in 0 until w) out[pos++] = b.get(base+y*p.rowStride+x*p.pixelStride)
+            val pixelStride = p.pixelStride
+            val rowStride = p.rowStride
+            // Bulk reads avoid millions of individual MediaCodec ByteBuffer reads
+            // per 1080p frame. Keep the crop and Y/U/V plane order unchanged.
+            if (pixelStride == 1 && rowStride == w) {
+                b.position(base)
+                b.get(out, pos, w*h)
+                pos += w*h
+            } else if (pixelStride == 1) {
+                for (y in 0 until h) {
+                    b.position(base+y*rowStride)
+                    b.get(out, pos, w)
+                    pos += w
+                }
+            } else {
+                // Interleaved chroma: read only through the last required sample.
+                // The final Image plane row need not include trailing padding.
+                val row = ByteArray((w-1)*pixelStride+1)
+                for (y in 0 until h) {
+                    b.position(base+y*rowStride)
+                    b.get(row)
+                    for (x in 0 until w) out[pos++] = row[x*pixelStride]
+                }
+            }
         }
         return out
     }
@@ -69,7 +97,7 @@ class VideoDecoder {
                                 val rel = pts-first
                                 require(rel >= lastPts && rel <= 3600000000L) { "Unsupported timestamp" }
                                 val old = previous
-                                if (old != null) while (count.toLong()*1000000L < rel*fps) {
+                                if (old != null) while (frameBeforeTimestamp(count, fps, rel)) {
                                     if (cancelled() || Thread.currentThread().isInterrupted) throw CancellationException()
                                     sink.write(old); count++
                                 }
@@ -83,7 +111,7 @@ class VideoDecoder {
                 val finalFrame = requireNotNull(previous) { "No decoded frames" }
                 val end = maxOf(lastPts + 1000000L/fps, track.durationUs ?: 0L)
                 require(end <= 3600000000L)
-                while (count.toLong()*1000000L < end*fps) {
+                while (count == 0 || frameBeforeTimestamp(count, fps, end)) {
                     if (cancelled() || Thread.currentThread().isInterrupted) throw CancellationException()
                     sink.write(finalFrame); count++
                 }
