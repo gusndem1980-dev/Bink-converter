@@ -1,5 +1,23 @@
 # Bink Converter — Android development preview
-Select MP4 using SAF, choose integer FPS and video/audio quality, convert, then export via SAF. Original resolution only (landscape up to 1920x1080), rotation unsupported. Audio optional, stereo 44100. Temporary YUV/PCM in cache; storage preflight is an estimate, not a guarantee. Native progress is polled; decode stages are approximate. Cancellation during native startup is retried by polling. Export cannot be cancelled and a failed provider write may leave a partial destination. Activity-bound job, not a foreground service. No Android SDK/NDK validation performed here. GitHub Actions builds ARM64 debug APK with Gradle 8.9. No Python or FFmpeg in Android runtime. Baseline desktop sources retained separately. LGPL notices retained; review distribution obligations before release.
+
+## Mulai di sini — checkpoint pengembangan 27 Desember 2026
+
+Pengembangan dijeda pada **M2.3.9 preview**. [Android CI Build #31](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51967351157) berhasil; uji GTA V M2.3.9 masih pending. Encoder stabil recovery M2.3.7r tetap menjadi default. M2.3.8 lulus visual/audio tetapi peningkatan kompresi marginal.
+
+| Dokumen | Isi |
+|---|---|
+| [PROJECT_STATE.md](PROJECT_STATE.md) | Status terkini, checkpoint commit/build, keputusan dan instruksi resume |
+| [ROADMAP.md](ROADMAP.md) | Tahapan dari fondasi hingga final signed release, checklist dan acceptance gates |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Alur aplikasi, native video/audio engine, mode, rate control, build/test |
+| [TEST_RESULTS.md](TEST_RESULTS.md) | Hasil native, Android CI, konversi, GTA V, kegagalan dan protokol tes |
+| [CHANGELOG.md](CHANGELOG.md) | Riwayat versi, perubahan terverifikasi dan bagian arsip yang belum dapat diaudit |
+| [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Keterbatasan/bug, prioritas dan syarat penyelesaian |
+
+**Melanjutkan proyek:** baca PROJECT_STATE → ROADMAP → KNOWN_ISSUES → ARCHITECTURE → TEST_RESULTS → CHANGELOG. Mulai dari uji in-game Build #31, bukan mengulang pengembangan dari nol. Jangan mengubah encoder/audio stable atau merilis APK final sebelum gate tercapai. Repo tetap private kecuali pemilik menyetujui publikasi.
+
+Bagian di bawah adalah catatan historis technical preview; instruksi "next test" yang lama tidak menggantikan checkpoint PROJECT_STATE/ROADMAP.
+
+Select MP4 using SAF, choose integer FPS and video/audio quality, convert, then export via SAF. Original resolution only (landscape up to 1920x1080), rotation unsupported. Audio optional, stereo 44100. Temporary YUV/PCM in cache; storage preflight is an estimate, not a guarantee. Native progress is polled; decode stages are approximate. Cancellation during native startup is retried by polling. Export cannot be cancelled and a failed provider write may leave a partial destination. Activity-bound job, not a foreground service. Local technical checks are host-based; Android GitHub Actions builds ARM64 debug APK with Gradle 8.9. See TEST_RESULTS.md for separate handset/in-game evidence. No Python or FFmpeg in Android runtime. Baseline desktop sources retained separately. LGPL notices retained; review distribution obligations before release.
 
 
 ## M2.3.7r — visual recovery checkpoint

@@ -1,0 +1,110 @@
+# ARCHITECTURE — Bink Converter
+
+Checkpoint M2.3.9 preview (27 Desember 2026). Dokumen ini menjelaskan **implementasi yang ada**, bukan desain ideal. Perubahan rencana ada di [ROADMAP.md](ROADMAP.md).
+
+## 1. Sistem dan alur utama
+
+```mermaid
+flowchart TD
+ A[MP4 via SAF] --> B[Mp4Source: MediaExtractor]
+ B --> C[VideoDecoder: MediaCodec]
+ B --> D[AudioDecoder: MediaCodec]
+ C --> E[YUV420P spool + CFR frame clock]
+ C --> D
+ D --> F[PcmTimeline: stereo PCM16LE 44.1 kHz]
+ E --> G[NativeBridge JNI]
+ G --> H[C++ BIKi video encoder]
+ H --> I[Silent BIK]
+ F --> J[C++ audio mux via JNI]
+ I --> J
+ J --> K[BIK final kandidat]
+ I --> K
+ K --> L[Rate and size measurement; optional retry]
+ L --> M[Retain best completed output]
+ M --> N[Export via SAF]
+```
+
+MainActivity mengoordinasi seluruh tahap; audio cabang opsional. Jika audio tidak ada/tidak dipilih, silent BIK menjadi hasil. Tidak menggunakan FFmpeg, Python atau RAD Tools untuk encoding Android. FFmpeg dipakai di desktop baseline/test interoperability, bukan Android runtime.
+
+## 2. Peta source
+
+| Path | Tanggung jawab |
+|---|---|
+| [MainActivity.kt](app/src/main/java/com/gusndem/binkconverter/MainActivity.kt) | UI, validasi, worker tunggal, input/output SAF, cache per job, mode/target, koordinasi pass, progress/cancel, error/hasil |
+| [Mp4Source.kt](app/src/main/java/com/gusndem/binkconverter/Mp4Source.kt) | Track pertama, metadata durasi/dimensi/FPS/rotation/rate/channel dan extractor terpisah tiap decoder |
+| [VideoDecoder.kt](app/src/main/java/com/gusndem/binkconverter/VideoDecoder.kt) | MediaCodec flexible YUV, crop/stride, packing Y/U/V, output CFR, timestamp dan spool file |
+| [AudioDecoder.kt](app/src/main/java/com/gusndem/binkconverter/AudioDecoder.kt) | PCM 16-bit, mono/stereo input, metadata dan decoding audio; panggil PcmTimeline |
+| [PcmTimeline.kt](app/src/main/java/com/gusndem/binkconverter/PcmTimeline.kt) | Align origin PTS video, trim/pad, mono → stereo, resampling linear, durasi tepat menurut frame output |
+| [NativeBridge.kt](app/src/main/java/com/gusndem/binkconverter/NativeBridge.kt), [bridge.cpp](app/src/main/cpp/bridge.cpp), [control.hpp](app/src/main/cpp/control.hpp) | JNI ke satu shared library `binkbridge`, run/cancel/progress/statistik, mutex untuk satu native encode |
+| [video/main.cpp](app/src/main/cpp/video/main.cpp) | BIKi container/index, raw-YUV stream, keyframe/delta, quality/rate feedback, mode CLI, flags, atomic counters, optional reconstruction dump |
+| [video/blocks.hpp](app/src/main/cpp/video/blocks.hpp) | Blok 8×8, lossless/run/pattern, temporal motion, intra/inter candidate selection, bundle packing, per-plane encode |
+| [video/bitstream.hpp](app/src/main/cpp/video/bitstream.hpp) | Penulis bit, alignment |
+| [video/dct.hpp](app/src/main/cpp/video/dct.hpp), [quant.hpp](app/src/main/cpp/video/quant.hpp), [reconstruct.hpp](app/src/main/cpp/video/reconstruct.hpp) | Forward DCT, coefficient/quantization/cost, integer inverse dan referensi rekonstruksi |
+| [video/inter.hpp](app/src/main/cpp/video/inter.hpp), [motion_simd.hpp](app/src/main/cpp/video/motion_simd.hpp) | Residual DC/AC, inter quantization, bounds/cost gate; scalar/SSE2/NEON motion scoring |
+| [audio/audio_mux.cpp](app/src/main/cpp/audio/audio_mux.cpp), [audio_transform.hpp](app/src/main/cpp/audio/audio_transform.hpp) | Bink audio transform dan mux streaming silent BIK + PCM; packet schedule/preload, index/size baru |
+| [CMakeLists.txt](app/src/main/cpp/CMakeLists.txt), [app/build.gradle.kts](app/build.gradle.kts) | Build native C++17 shared library, APK Kotlin |
+| [baseline/](baseline/README.md) | Snapshot desktop independen sebelum Android; build/convert.py, native sources dan sample. Tidak otomatis sinkron dengan engine Android. |
+| [tests/PcmTest.kt](tests/PcmTest.kt), `app/src/main/cpp/video/test_*.cpp`, `app/src/main/cpp/audio/test_transform.cpp` | Regression fixtures dan test executable host. |
+| [.github/workflows/android.yml](.github/workflows/android.yml) | CI push/manual: checkout SHA-256, Java/SDK/NDK, Gradle assembleDebug, upload APK. |
+
+## 3. Input, timeline, spool
+
+- MainActivity menerima MP4 (URI), mengecek durasi diketahui >0 hingga satu jam, lebar 16–1920 kelipatan 16, tinggi genap 2–1080. Rotasi nonzero ditolak. Resolusi tidak diubah otomatis. Ukuran/crop yang berubah dan crop YUV ganjil ditolak. Tidak mengklaim dukungan 4K/HDR/semua codec/perangkat.
+- MediaCodec decode ke YUV_420_888; pack planar Y,U,V dari rowStride/pixelStride, crop genap, jalur bulk-copy. Pada CFR, frame sebelumnya digunakan sesuai target timestamp; frame bisa diduplikasi/dilewati, bukan interpolasi optik. PTS mikrodetik nondecreasing, toleransi pembulatan 1 µs untuk 60 fps, origin PTS video pertama.
+- Spool `video.yuv` seekable dibaca native per frame. Estimasi raw = width × height × 1,5 × jumlah frame (sekitar 3,11 MB/frame atau 186,6 MB/detik untuk 1080p60), belum termasuk PCM/output. Cek ruang sementara konservatif lebih besar dari dua kali raw + 64 MiB; bukan jaminan jika disk berubah.
+- PCM input mono/stereo, format 16-bit, resample ke 44.100 Hz stereo interleaved little-endian secara linear. Timeline mencocokkan origin video dan panjang ceil(frames × 44100/fps); audio offset positif diisi silence, negatif/overlap dipangkas, akhir dipad/truncate. Resampler bukan bandlimited. Audio tanpa track → tidak dimux.
+- Job cache privat per konversi, hasil siap diekspor/disalin via SAF. Hasil sementara sebelumnya dibersihkan saat memulai konversi baru. Native output `.partial` → rename; kegagalan/cancel dibersihkan sebisa mungkin. SAF export bukan atomic transaction yang bisa dijamin semua provider.
+
+## 4. Video engine / container
+
+Bink 1 varian signature **BIKi**; bukan Bink 2. Header 32-bit ukuran/offset, dimensi, jumlah frame, rate rasional, flag, track audio dan tabel N+1 offset (terminal EOF). Frame offset membawa flag keyframe; payload/alignment sesuai bitstream. Batas container 32-bit (~4,29 GB) dan native raw video maksimal satu juta frame. Mux audio membaca silent BIKi dan menulis header/index/paket baru dengan batas data per frame. Buka format lain hanya setelah implementasi/validasi khusus.
+
+Native Android mengaktifkan `BINK_FAST_DCT=1`, `BINK_PARALLEL_PLANES=1`, `BINK_TEMPORAL=1`. Encode Y pada caller, V/U secara async dan join tiap frame; urutan bitstream Y,V,U dengan plane independen 32-bit aligned. Satu job native via mutex karena mode/flags/stats global. Native `bink_checkpoint(done,total)` mengatur cancel/progress antar-frame.
+
+### Kandidat blok
+
+- SKIP exact/lossy (type 0), MOTION (2), RUN (3), INTRA DCT (5), FILL (6), INTER residual (7; eksperimen), PATTERN (8), RAW (9). Pilih sesuai ukuran/error. RUN menggunakan scan serpentine dan dynamic programming. Edge padding internal untuk baris tidak genap blok.
+- Stable temporal: referensi selalu **frame hasil rekonstruksi encoder**, bukan sumber asli sebelumnya; cari center/displaced +/-4 secara deterministik dengan penalti dan raster-order tie break. Tidak boleh asal menerima center yang valid.
+- Intra DCT 63 AC, indeks quant 0–15; batas peak dan MSE menurut quality. Inverse integer mengikuti interoperabilitas decoder. Tabel kualitas CLI:
+
+| q | max quantizer | peak abs | MSE |
+|---:|---:|---:|---:|
+| 0 | 15 | 35 | 196 |
+| 50 | 11 | 20 | 64 |
+| 75 | 7 | 12 | 25 |
+| 90 | 3 | 7 | 9 |
+| 99 | 0 | 7 | 9 |
+| 100 | lossless | 0 | 0 |
+
+Angka antar-anchor diinterpolasi; q=0 adalah floor kompresi jalur saat ini, bukan kompresi maksimum Bink. Lossless berarti terhadap YUV yang sudah didecode/dikonversi CFR, bukan bit-identik MP4 asli. Android Quality slider 100 dipetakan ke q99, lossless dipilih terpisah. Android mengirim interval keyframe 60 frame ke native. Scene detection CLI ada sebagai opsi lama, tidak diaktifkan otomatis pada Android.
+
+### Eksperimen residual
+
+`inter-kbps=N` (M2.3.8): setelah stable temporal menolak, pertimbangkan residual center DC/AC; peak <= min(current,20) dan MSE <= min(current,64). Cost margin minimal 40 bit terhadap baseline intra/run/raw. Coarse-first quant trial. Type 7, rekonstruksi diperbarui dan stats dicatat.
+
+`motion-kbps=N` (M2.3.9): center yang sama, lalu jika baseline cost >120 dan center gagal/lebih mahal, evaluasi legal offset +/-4. Rank variance dari empat baris menggunakan SIMD/scalar, tiga kandidat terbaik dihitung ulang seluruh 64 piksel, butuh perbaikan variance >10%. Coba satu residual terbaik; margin estimated 80 bit terhadap baseline dan >8 bit vs center yang sudah dipilih, dengan batas rekonstruksi yang sama. Jangan emit sampled-only/uncorrected match. Nilai ini heuristik, bukan jaminan file size; perubahan referensi bisa mempengaruhi frame berikut.
+
+M2.3.9 checkbox hanya tersedia pada bitrate dan target total size, default OFF. CLI `kbps=N` tetap stable; `inter-kbps=N` masih bisa digunakan untuk A/B host. Counter Inter total, AC subset dan Motion subset pada **hasil yang dipertahankan** tidak selalu berarti penghematan total atau kualitas.
+
+## 5. Rate control dan output mode
+
+| Mode | Perilaku aplikasi |
+|---|---|
+| Quality | `q=0..99`, satu pass |
+| Video bitrate | `kbps=N` (atau experimental); target video-only file sebelum mux, termasuk overhead container video, bukan ukuran total dengan audio |
+| Target file size | Angka MB desimal × 1.000.000 byte; target total termasuk audio. Estimasi audio pertama lalu gunakan overhead hasil mux terukur bila retry |
+| Lossless | `q=100`, satu pass, dialog peringatan ukuran besar |
+
+Native per-frame feedback: initial quality dari budget/byte raw, rata-rata frame size dihaluskan dan remaining budget dihitung; q dibatasi 0–99, perubahan maksimal 8 poin/frame. Native mencetak target/actual/deviation, quality range; warning >5% native. Android toleransi **8%**, maksimal 2 complete pass; retry disesuaikan dari measured bytes dan simpan output terdekat. Bitrate = bytes video × 8 / durasi output / 1000. Deviation = (actual/target − 1) × 100%. Rate flags floor/ceiling hanya jika ≥90% frame **dan** payload berada di batas; retry arah jenuh di-skip. Target tidak menjamin tercapai dan bukan hard cap.
+
+## 6. Audio engine / mux
+
+Audio mux native memakai PCM16LE 44.100 Hz, 1/2 channel native; Android selalu 2 channel jika diikutkan. Baca streaming satu video frame/raw audio block, menggunakan scheduling menurut clock video dan preload 18 packet pada frame awal (checkpoint berdasarkan uji GTA; jangan ubah sembarang). Header/index final di-patch, frame bounds diperiksa (video packet max 64 MiB), output limit 32-bit. Quality audio 0–100 mengontrol quant/coeff cap, bukan slider volume. Audio di Android tidak diubah oleh eksperimen rate/video.
+
+## 7. Lifecycle, build dan test
+
+- UI programmatic Kotlin, activity-bound single worker, handler polling stage/percent; setting dibekukan saat busy. Decode/mux progress kasar; cancel decode dan native, export tidak bisa cancel. Jika process death/activity destroy belum ada durable background job/recovery. Tidak ada server upload di kode pipeline ini; tetap audit sebelum membuat klaim privasi final.
+- Namespace/applicationId `com.gusndem.binkconverter`, minSdk26, compile/target35, ARM64 only. AGP 8.7.3, Kotlin 2.0.21, Java 17, Gradle 8.9, NDK 27.2.12479018, CMake 3.22.1. Gunakan `gradle :app:assembleDebug`; repo tidak memiliki wrapper Gradle yang tercatat. Checkout CI SHA-256 khusus (jangan ganti tanpa test).
+- Host test independent: `g++ -O2 -std=c++17 -pthread app/src/main/cpp/video/test_temporal.cpp -o /tmp/bink-test-temporal && /tmp/bink-test-temporal`. Untuk test CLI Android source di host, buat wrapper sementara yang mendefinisikan `bink_checkpoint(unsigned,unsigned)` noop dan `main()` memanggil `bink_video_main(argc,argv)`; lihat [TEST_RESULTS.md](TEST_RESULTS.md). Baseline desktop: `cd baseline && sh build.sh` jika dependencies lengkap.
+- FFmpeg hanya sebagai pembanding interoperabilitas host: `BINK_RECON_DUMP=... ` lalu decode BIK ke raw YUV420P dan `cmp`. Game test terpisah, referensi [TEST_RESULTS.md](TEST_RESULTS.md).
+- Sumber format/reconstruction constants berlisensi LGPL dalam subdirektori video/audio. Audit copyright dan pemenuhan lisensi wajib sebelum binary publik. Jangan menganggap akses format berarti izin mendistribusikan software/aset pihak ketiga.

@@ -1,0 +1,132 @@
+# TEST RESULTS — Bink Converter
+
+Updated 27 Desember 2026. Pisahkan **PASS host decode/reconstruction**, **PASS Android build**, **PASS konversi handset**, dan **PASS GTA V in-game**. Satu jenis PASS tidak membuktikan jenis lainnya. Data user di bawah adalah laporan pengujian manual dalam percakapan; tidak dilakukan pengukuran ulang pada perangkat saat penulisan dokumen. Sumber benchmark Full HD asli tidak disimpan di repo ini; exact hash, PTS, durasi/device/GTA build belum diketahui. MB mengikuti tampilan/angka tester; kbps desimal.
+
+## 1. Checkpoint utama Android/GTA (source Full HD yang sama, target 20.000 kbps, 60 fps)
+
+| Versi | Build | BIK total | Video aktual | Deviasi | Waktu | Pass | Visual GTA | Audio GTA |
+|---|---|---:|---:|---:|---|---|---|---|
+| M2.3.6 | [#15](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51955697319) | 82,22 MB | 43.739 kbps | +118,7% | 9:23 | jumlah pass tidak tercatat | PASS, normal | In-game lolos menurut user, audio terpisah tidak dirinci |
+| M2.3.7 | [#22](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51960456789) | 78,63 MB | 41.810 kbps | +109,1% | 1:16 | 1 | **FAIL**: shadow/pixel terlambat dirender | tidak dirinci |
+| M2.3.7r | [#29](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51962094180) | 82,22 MB | 43.739 kbps | +118,7% | 4:44 | 1 | **PASS** normal mulus, tanpa cacat visual | tidak dirinci pada laporan recovery |
+| M2.3.8 ON | [#30](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51964615877) | 82,09 MB | 43.672 kbps | +118,4% | 4:56 | 1 | **PASS** normal | **PASS** normal |
+| M2.3.9 ON | [#31](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51967351157) | — | — | — | — | — | **PENDING** | **PENDING** |
+
+Semua build yang ditautkan di tabel di atas CI SUCCESS saat dicek 27 Desember 2026. #31 artifact `bink-converter-debug` tersedia saat dicek (debug, bukan signed final).
+
+- M2.3.7 FAIL sekalipun waktu dan size turun. Recovery M2.3.7r restores stable behavior; tetap best-effort target. Tidak ada alasan memakai M2.3.7 sebagai baseline.
+- M2.3.8: Inter blocks 15.061; AC 14.900. Penghematan total 0,13 MB (0,16%), bitrate -67 kbps (0,15%), waktu +12 s dibanding recovery. Penurunan size sangat kecil, bukan pencapaian target. M2.3.9 belum ada konfirmasi dari tester.
+- Source benchmark ini disebut Full HD input sekitar 14 MB dalam histori. Tiap perbandingan wajib pakai source/setting sama. Jangan menyamakan ukuran input terkompresi MP4 dengan expected output BIK.
+
+## 2. Pengujian Quality/target mode — M2.3.5.2
+
+Setting screenshot: output 30 fps, Audio quality 100, Include audio stereo aktif. Input sama menurut rangkaian tes (hash belum tercatat).
+
+| Mode | Target / setting | Hasil total | Video aktual | Deviasi target | Keterangan |
+|---|---|---:|---:|---:|---|
+| Quality | 50 | 7,41 MB | 5.230 kbps | n/a | user melaporkan Quality 50 lolos |
+| Quality | 100 (visual, bukan lossless) | 17,38 MB | 13.209 kbps | n/a | user melaporkan Quality 100 lolos |
+| Video bitrate | 5.000 kbps | 7,12 MB | 5.000 kbps | -0,0% | konversi berhasil pada screenshot |
+| Video bitrate | 10.000 kbps | 12,99 MB | 9.694 kbps | -3,1% | konversi berhasil pada screenshot |
+| Target total size | 7,00 MB | 6,88 MB | 4.812 kbps | -1,7% | konversi berhasil pada screenshot |
+
+Untuk tiga mode controlled, screenshot membuktikan output selesai/akurat untuk sample; uji in-game terpisah tiap baris belum dikonfirmasi. Waktu tidak ditulis dalam screenshot. Target 30 fps ini bukan bukti semua Full HD60 target feasible.
+
+## 3. Riwayat laporan tester terdahulu (versi tidak pasti atau tidak dapat dipetakan tanpa bukti)
+
+Terpisah dari tabel versi-referensi di atas agar tidak menebak asosiasi build:
+
+- Uji perbandingan RAD Tools vs native: stereo dua channel terdengar, suara jelas normal kemudian tidak patah; sample A/C normal. Pada eksperimen audio terdahulu sempat terdengar bunyi kontinu sampai akhir animasi. Uji berikutnya audio terdengar dan normal; tidak dianggap bug aktif tanpa muncul ulang.
+- GTA V loading video sekitar ±25 detik dapat dibaca; video lebih panjang masuk game sebelum selesai. Ini observasi loading di perangkat/game tester, bukan batas container atau encoder.
+- Konversi input MP4 3,9 MB → BIK 25,4 MB sekitar 4 menit; GTA normal dengan audio mulus. Uji berikutnya 3:27 dan 2:47 dengan ukuran tetap, visual/audio PASS. Volume MP4 terdengar lebih keras di pemutar dan GTA; RAD Tools juga kurang lebih demikian, tester menerima audio sebagai PASS.
+- Tes selanjutnya 1:01, output 7,1 MB, lulus visual/audio tanpa kerusakan; retest ukuran dan waktu tetap.
+- Uji tambahan 1920×1080 input 14 MB, 60 fps, kualitas 100: ~5 menit dan output 1,44 GB. Berikutnya hasil export 265 MB; pada uji lain 30 s/199 MB, kelancaran dipertanyakan oleh tester dari rekaman (tidak ada kesimpulan PASS/FAIL pasti). Lossless diberi peringatan. Output lain 16,5 MB dalam 55 s, visual lebih lancar dari sebelumnya. Jangan jadikan angka dari setting tidak lengkap sebagai perbandingan apples-to-apples.
+- Pengguna mengulang bahwa dua hasil stereo jelas/tidak terputus, beberapa sampel, test in-game normal. Catatan arsip pra-GitHub tidak selalu menyimpan metadata tiap pengujian.
+
+## 4. Desktop/native awal — bukti tersimpan di baseline
+
+Rincian per versi ada di [baseline/video/README.txt](baseline/video/README.txt), [baseline/audio/README.txt](baseline/audio/README.txt), [baseline/README.md](baseline/README.md). Ini ringkasan checkpoint yang benar-benar tercatat, bukan hasil dijalankan ulang.
+
+| Milestone | Bukti host yang tercatat | Scope |
+|---|---|---|
+| M1.1–M1.4 | sample 30 frame, keyframe interval, raw exact; 1080p 3 frame, mixed rows, PATTERN exact | FFmpeg, silent |
+| M1.5–M1.8 | shifted 64×64 37676→16956 byte; sample 925556 byte; M1.6 byte-identik dan 1080p30 30 frame 0,48→0,18s single run; M1.7 150 frame ukuran turun sedikit/waktu naik; M1.8 fast/quality exact | Linux host, bukan Android |
+| M1.12.1–M1.12.4 | full AC, adaptive q; M1.12.3 all 7 modes reconstruction exact; M1.12.4 sample dan 150-frame interval 30/60/120 exact | FFmpeg decode dan reconstruction |
+| M1.12.5–M1.12.6r3 | residual DC/AC, motion dan adaptive inter quant; M1.12.6r sample 120504 byte; r2 32 inter/1 AC, FFmpeg exact | experimental host |
+| M1.13.2r | 320×24030 sample target 700/900/1200/1600 kbps, repeated sample 5/15s, dalam 5%; reconstruction exact | bukan hard cap |
+| M1.13.6b–e | 6 frame 720p/1080p fast DCT reconstruction exact; parallel planes, NEON optional | ARM64 actual harus tes |
+| M1.14.9r | Q0/Q100 audio mux byte-identik dari GTA-tested M1.14.9; 30/60s pengulangan sample FFmpeg decode/video hash PASS; tail padding ~40,8/38,1 ms | 44,1kHz, GTA extended pending |
+| M1.15.1 | MP4 synthetic 320×24030 5s stereo & silent: FFmpeg -xerror, video hashes sama | desktop integration |
+| M1.15.2r/r2/r3 | 12 frame 640×360 Q50 exact 115468 byte; 6 frame 720p30 Q50 SHA sama, 3,03→2,82s; SSE2 100.000 randomized score + extreme, short sample identical | single short benchmarks |
+| M1.15.3 | delayed audio timestamp sync sample | positive offset test, lainnya perlu validasi |
+| M1.15.4/r | preview syntax/build PASS, end-to-end timed out; r 64×64 10fps 1s target 90000 byte → 66192 byte fast/precise/hard, all FFmpeg decode | target approximate |
+| M1.15.5 | silent 64×64 10fps 1s, 4-pass target size, cancel native encode | desktop only |
+
+## 5. Native Android-path regression terbaru
+
+M2.3.7r recovery: source block decisions kembali M2.3.6; regression center vs better displaced match dan 10.001 temporal matches, byte-identik baseline pada fixture yang dibandingkan. Evidence in README/commit dan user GTA test.
+
+M2.3.8:
+- Host native regression 10.001 temporal comparisons, DC/AC, max error/MSE/cost/lossless gates PASS. Stable 720p30 Q50 dan 5.000 kbps byte-identik.
+- FFmpeg exact internal reconstruction pada 320×240 changing-light fixture dan 12 frame 1080p60 noise (AC). Native video-only pairs: 60-frame synthetic 1080p60 noise 7.236.604 → 7.167.620 bytes; upscaled sample 2.464.040 → 2.463.880 bytes; brightness fixture 545.408 → 509.812 bytes. Bukan hasil user 14 MB MP4.
+- GTA result di tabel bagian 1.
+
+M2.3.9 (commit 37a062b3fb35):
+- [x] 10.001 temporal comparisons plus moving-block regression; corrected motion dx/dy +/- dan edge bounds; residual DC, AC, cost, peak/MSE, exact lossless gate.
+- [x] 1.000 scalar vs sampled SIMD motion score comparisons pada host. Ini tidak membuktikan NEON device; CI melakukan compile ARM64 saja.
+- [x] Byte-identical stable 720p30 Q50 dan 5000 kbps output, serta M2.3.8 center-only fixture. 
+- [x] FFmpeg decode raw vs encoder reconstruction `cmp` exact pada kedua fixture bergerak 320×240 dan 12-frame 1080p60 noisy (982 inter/982 AC/484 motion). Native host test.
+- [x] Android CI Build #31 SUCCESS (assembleDebug).
+- [ ] GTA test (pending).
+
+| Fixture video-only | M2.3.8 bytes | M2.3.9 bytes | Motion blocks M2.3.9 | Kesimpulan |
+|---|---:|---:|---:|---|
+| 1080p60 noise, 60 frame, 20000 kbps | 7.167.620 | 7.134.840 | 2.524 | -0,46%, target masih jauh |
+| 1080p60 upscaled sample, 60 frame, 20000 kbps | 2.463.880 | 2.463.880 | 0 | sama |
+| 320×24030 moving brightness/DC, 24 frame, target 300 kbps | 614.312 | 606.456 | 1.674 | -1,28% |
+| 320×24030 moving brightness/AC, 24 frame, target 300 kbps | 641.192 | 644.008 | 274 | +0,44% |
+
+Kandidat lokal menunjukkan manfaat campuran. Jangan claim universal savings/speed; pencarian motion menambah CPU. Waktu benchmark yang berjalan bersamaan tidak dijadikan perbandingan handset. Target 20 Mbps tidak terbukti attainable pada source user dengan engine ini.
+
+## 6. Reproduksi native host — tanpa Android SDK
+
+Jalankan dari root repo pada Linux/host yang memiliki C++17 compiler dan FFmpeg. Simpan semua output di direktori sementara unik. Jangan overwrite file input.
+
+```sh
+g++ -O2 -std=c++17 -pthread app/src/main/cpp/video/test_temporal.cpp -o /tmp/bink-test-temporal
+/tmp/bink-test-temporal
+
+# CLI wrapper untuk source Android (jangan tambahkan ke APK):
+tmp=$(mktemp -d)
+cat > "$tmp/host.cpp" <<'EOF'
+void bink_checkpoint(unsigned,unsigned) {}
+int bink_video_main(int,char**);
+int main(int argc,char** argv){return bink_video_main(argc,argv);}
+EOF
+g++ -O3 -std=c++17 -pthread "$tmp/host.cpp" app/src/main/cpp/video/main.cpp -o "$tmp/binkvideo"
+ffmpeg -v error -f lavfi -i testsrc2=size=1920x1080:rate=60 -frames:v 12 -pix_fmt yuv420p -f rawvideo "$tmp/input.yuv"
+export BINK_FAST_DCT=1 BINK_PARALLEL_PLANES=1 BINK_TEMPORAL=1
+BINK_RECON_DUMP="$tmp/recon.yuv" "$tmp/binkvideo" encode "$tmp/input.yuv" "$tmp/out.bik" 1920 1080 60 1 60 motion-kbps=20000
+ffmpeg -v error -i "$tmp/out.bik" -pix_fmt yuv420p -f rawvideo "$tmp/decoded.yuv"
+cmp "$tmp/recon.yuv" "$tmp/decoded.yuv"
+```
+
+Fixture testsrc2 contoh reproduksi ini **bukan** fixture noise dengan byte count historis (itu dibuat di scratch). Bandingkan internal reconstruction, jangan mengharapkan byte count sama dari footage berbeda. Mode stable `kbps=20000`, center-only `inter-kbps=20000`, motion `motion-kbps=20000`, Quality `q=50`; output path selalu berbeda. Baseline desktop dapat diuji via `cd baseline; sh build.sh`, lalu `python3 convert.py input.mp4 output.bik --video-quality 50 --audio-quality 100`.
+
+## 7. Form hasil test berikutnya
+
+Isi untuk setiap source dan setting; tandai NOT RUN jika belum diuji.
+
+| Field | Value |
+|---|---|
+| Milestone / commit / CI run / APK hash | |
+| Device / Android / GTA version / test location (logo/loading) | |
+| Source basename, own/authorized source hash, size, codec, dimensions, duration, input FPS, audio | |
+| Output mode / FPS / Q / target / flag / audio quality / include audio | |
+| Video actual kbps / total MB / deviation / elapsed / passes | |
+| Inter / AC / Motion blocks / saturation flags | |
+| Conversion / export / playback host/player / GTA visual / GTA audio / A-V sync | |
+| Ghosting/frozen pixels/crash/cutoff/audio clipping/dropout | |
+| PASS / FAIL / PENDING; evidence screenshot/log; follow-up | |
+
+Untuk M2.3.9, langsung jalankan protokol resume [ROADMAP.md](ROADMAP.md). Jangan mengunggah aset game/source copyrighted ke repositori. Perluasan QA wajib mencakup test matrix di fase release candidate.

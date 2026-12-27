@@ -1,0 +1,109 @@
+# ROADMAP — seluruh tahapan sampai final release
+
+Checkpoint 27 Desember 2026 · Bink Converter Android  
+Ini adalah rencana penerusan pengembangan, bukan janji bahwa setiap algoritme tertentu pasti berhasil. Prioritas dan gate di bawah mengikat proses pengujian; nomor milestone setelah M2.3.9 adalah **usulan penamaan** dan dapat disesuaikan berdasarkan hasil nyata. Rilis final hanya dengan persetujuan pemilik repo.
+
+## Prinsip urutan
+
+**Kompatibilitas/visual/audio → keselamatan file → efisiensi kompresi → kecepatan/resource → kualitas UX → QA → signed release.** Tidak menunggu angka 20.000 kbps yang terbukti mustahil pada semua konten; profil dulu, lalu tetapkan target realistis dan dokumentasikan jika floor tetap ada. Gunakan checkpoint stabil, perubahan isolated, opt-in untuk eksperimen, dan catat setiap hasil.
+
+## Fase 0 — Fondasi encoder desktop (M0.x–M1.15.x) — selesai sebagai prototipe
+
+- [x] Eksplorasi BIKi header/index, bitstream, streaming, keyframe dan lossless blocks; tests decode host.
+- [x] FILL/PATTERN, SKIP/MOTION, RUN/RAW, integer reconstruction dan intra DCT quantization.
+- [x] Quality slider, feedback bitrate, estimate file size, scene/temporal/inter-DCT experimental.
+- [x] Audio native transform/mux, stereo, preload/timeline, sinkronisasi. Pengujian GTA oleh pemilik (cakupan dan revisi lihat TEST_RESULTS).
+- [x] Integrasi MP4 desktop, progress/cancel, size mode, baseline independen tersimpan pada `baseline/`.
+- Referensi rinci: [baseline README](baseline/README.md), [video README](baseline/video/README.txt), [audio README](baseline/audio/README.txt). Tidak menginterpretasikan prototipe desktop sebagai build final Android.
+
+## Fase 1 — Port Android dan CI (M2.0.x–M2.3.3)
+
+- [x] MediaExtractor/MediaCodec, SAF input/export, YUV420P dan timestamp CFR, PCM stereo 44,1 kHz.
+- [x] Kotlin + JNI + native C++17 encoder/mux tanpa FFmpeg runtime.
+- [x] App id, progress, cancel/cache, Android CI SHA-256, APK debug ARM64.
+- [x] Fast DCT, parallel plane, optimasi terukur; Android/GTA dasar dilaporkan lulus.
+
+## Fase 2 — Kontrol output dan stabilisasi (M2.3.4–M2.3.9)
+
+- [x] Stable temporal prediction; optimasi exact/deterministic dan bulk-copy YUV; timing 60 fps rounding.
+- [x] Mode Quality, bitrate, estimasi total size, lossless terpisah; pengukuran aktual, corrective retry (max 2) dan retain closest.
+- [x] M2.3.5.2 target 30 fps pada fixture tester mencapai deviasi kecil (lihat TEST_RESULTS).
+- [x] M2.3.6 Full HD60 lulus visual, target rendah belum tercapai.
+- [x] M2.3.7 gagal visual; recovery M2.3.7r lulus dan menjadi baseline stabil. Jaga output stable.
+- [x] M2.3.8 center residual opt-in: GTA visual/audio PASS, manfaat ukuran kecil.
+- [x] M2.3.9 motion residual opt-in: host regression/FFmpeg PASS, Android CI #31 SUCCESS.
+- [ ] **Gate/resume pertama:** test in-game M2.3.9 (bagian tepat di bawah). Sampai selesai, jangan menandai M2.3.9 sebagai GTA-stable.
+
+### Prosedur resume M2.3.9 (wajib)
+
+1. Pakai [Build #31](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51967351157) / commit engine `37a062b3fb35befed8ee6c0999b5376c70b5ce35c9b04e6a9ce456bd7a27430c`. Rebuild jika artifact expired.
+2. Pakai source Full HD yang sama; FPS=60; Video bitrate=20000 kbps; centang Experimental Motion Inter DCT; Audio quality=100; Include audio=ON. Jangan ganti source atau setting saat membandingkan. Simpan hash/source metadata jika pemilik menyediakannya, bukan media copyrighted di repo.
+3. Rekam actual video kbps, total MB, deviation, time/pass, Inter/AC/Motion counts, visual/audio, apakah selesai di GTA. Banding M2.3.7r (82,22 MB, 43.739 kbps, 4:44 1 pass), M2.3.8 (82,09 MB, 43.672 kbps, 4:56 1 pass). Jika perlu uji M2.3.9 OFF juga.
+4. PASS visual/audio hanya bila gambar mulus tanpa shadow/ghost/pixel stale, rusak/crash, dan suara stereo jelas, tidak putus/desync. Jika gagal, kembalikan flag OFF dan isolasi: jangan ubah banyak hal sekaligus. Jika pass tetapi savings/speed tidak layak, catat no practical gain; simpan sebagai eksperimen host atau nonaktifkan pada release.
+5. Catat hasil dan keputusan pada TEST_RESULTS/PROJECT_STATE/KNOWN_ISSUES/CHANGELOG/ROADMAP sebelum memilih fase berikut.
+
+## Fase 3 — Compression R&D (usulan M2.4.x)
+
+Tujuan: rate control lebih efektif tanpa cacat visual, bukan memaksa angka ukuran dengan menurunkan kualitas secara tidak terkendali. Kendala BIK-002/004.
+
+- [ ] M2.4.0 **Profiling baseline** — per-frame size, qmin/qmax, floor/ceiling ratio, keyframe vs delta, distribusi type block/plane/quant, estimated vs actual bits, timing per tahap. Ukur source tester, sample repo yang boleh digunakan dan fixture sintetik. Simpan hasil terstruktur CSV/Markdown, metadata input dan commit.
+- [ ] M2.4.1 **Bit-cost / rate estimator** — perbaiki estimasi actual bundle/vector/DC/AC overhead; bandingkan rate-distortion secara terukur, hindari kandidat yang secara lokal murah tetapi menaikkan ukuran keseluruhan. Uji terhadap center/motion residual existing; buat gate yang jelas, tidak otomatis enable.
+- [ ] M2.4.2 **Optimasi coding yang terisolasi** — teliti distribusi blok yang mendominasi floor (RAW/RUN/INTRA, motion miss, keyframe). Uji peningkatan entropy/bundle, transform/quant selection atau prediksi yang kompatibel BIKi berdasarkan data. Salah satu ide per branch/commit; target visual yang terukur; jangan mengubah error bound/rekonstruksi tanpa regresi. Jika trial tidak memperbaiki, revert/disable dan dokumentasikan.
+- [ ] M2.4.3 **Rate control dan target practicality** — perbaiki feedback/prediksi target, scene/keyframe-aware allocation jika aman, akurasi file size termasuk audio; pengukuran floor, adaptive retry yang terukur. Hard target size (opsional): jika diminta, refuse oversized output atau sarankan setting eksplisit; jangan memasang hard cap palsu. Pertahankan 8% tolerance sebagai baseline, jika diubah catat dan uji.
+- [ ] M2.4.4 **Profil/preset yang realistis** — evaluasi 30 vs 60, 720p vs 1080p, kualitas vs target. 20.000 kbps pada 1080p60 adalah target eksperimen, bukan requirement mutlak semua source. Tambah pilihan rescale/FPS hanya bila disetujui, tampilkan dimensi/out fps sebelum encode. Jangan silently downgrade.
+- [ ] M2.4.5 **Gate compression** — banding visual/no ghost, frame/timing/audio, actual Mbps/MB, quality metrics rekonstruksi (opsional PSNR/SSIM host), elapsed; perbaikan signifikan pada real source (usulan penghematan ≥5% pada setting sama jika layak, bukan syarat historis), atau putuskan plateau dan stabilkan. Untuk target yang feasible, upayakan deviasi ≤8% tanpa tradeoff visual; target infeasible harus warning yang benar. Tidak mempromosikan M2.3.7 yang gagal.
+
+Acceptance: bitstream decode/recon cocok, input yang telah lolos tetap lulus GTA, tidak ada visual/audio regression, target/quality limits transparan, output stable jika flag OFF.
+
+## Fase 4 — Performance, storage dan reliability (usulan M2.5.x)
+
+- [ ] Profil ARM64 nyata: porsi decode/packing, DCT/motion/mux, I/O, elapsed, CPU/thermal, peak RSS, disk. Benchmark minimum 3 repeat jika feasible; catat device/setting dan sumber.
+- [ ] Optimasi bit-identik terlebih dahulu (NEON aktual, buffers reuse, pool plane tasks bila terbukti, pruning dan I/O). Jangan menyimulkan speedup dari host x86 atau run yang tumpang tindih.
+- [ ] Evaluasi spool/streaming/chunking dengan cache dan lifetime aman; pastikan rate retry tidak rusak dan referensi temporal tetap benar. Cek storage preflight realistis, limit 32-bit/frame/durasi, disk-full dan cleanup orphaned temp. Pertahankan fallback.
+- [ ] Cancel setiap tahap, termasuk startup, decode, video/audio, retry, export; jangan kehilangan hasil yang sudah selesai. SAF behavior local/cloud provider, permission revoke, parse malformed MP4, codec stall, output exists; pesan actionable. Jika atomic export tak mungkin, beri status partial.
+- [ ] Activity background, screen lock, rotation, app kill, process death, cache eviction: desain foreground conversion job/persistent state dan recovery/cancel, atau batasi dengan jelas pada release. Jangan claim background processing sebelum lulus.
+- [ ] Gate reliability: no crash/data loss, cleanup terbukti, cancel/import/export sesuai, memory/storage within documented scope, benchmark tidak regresi tanpa alasan jelas.
+
+## Fase 5 — Feature completeness (usulan M2.6.x)
+
+- [ ] Validasi source info (codec, duration, dimension, input FPS, track/audio). Perjelas output FPS integer & CFR behavior, no interpolasi 60, warning kasus unsupported; source-FPS/auto jika relevan.
+- [ ] Evaluasi resize/crop/rotation/HDR handling sebagai fitur terpisah. Jangan mengubah source default; tolak yang belum didukung dengan pesan jelas. 4K/Bink2 bukan scope release awal kecuali pemilik menyepakati target baru.
+- [ ] Audio: test stereo L/R, mono→stereo, source 44,1/48 kHz, offset positif/negatif, mute, no track, audio quality. Pertahankan audionya yang sudah diterima; normalisasi/gain optional hanya bila diperlukan dan anti-clipping. Jangan mengubah preload/clock tanpa GTA regression.
+- [ ] Output semantics: Quality vs Lossless vs bitrate vs total MB, satuan estimasi, source/output summary, optional GTA loading preset/guide (batas sekitar 25 detik hanya observasi game, jangan hard-code seolah batas BIK).
+- [ ] Pastikan mode default bersih; eksperimen boleh dipertahankan sebagai advanced opt-in bila benar-benar layak; jika tidak, hide/drop dari release UI dan simpan di CLI/test history.
+- [ ] Gate: semua mode yang dijanjikan berfungsi pada matriks, unsupported inputs gagal aman, tidak ada fitur setengah jadi yang dipasarkan.
+
+## Fase 6 — UI/UX dan identitas aplikasi (usulan M3.0 preview)
+
+- [ ] Desain UI sederhana dan visually distinct, tidak menyalin RAD Tools. Perbaiki status-bar/insets, layout responsif, scroll, keyboard, label mode, button states, feedback error; accessibility text size dan contrast.
+- [ ] Tampilkan pilih MP4/source metadata, pengaturan output, audio, estimated limit, progress nyata, elapsed; hasil MB/bitrate/FPS/deviation, export success. Tambah How it works/tips kualitas/durasi/storage dan warning yang relevan. Indonesia/English bila pemilik setuju; jangan duplikasi label.
+- [ ] Persetujuan branding, ikon asli, nama app, app id yang dipertahankan (saat ini com.gusndem.binkconverter), versionName/Code final. Keystore permanen dari pemilik bila disepakati; jangan memasukkan keystore, password, key atau credential di repository.
+- [ ] Gate UI: semua action teruji, input invalid jelas, no glitch/cancel/overlap status bar, no misleading target achieved, tidak ada akses permission yang tidak diperlukan.
+
+## Fase 7 — Regression, QA, beta dan release candidate (usulan M3.1 RC)
+
+- [ ] Tambah CI otomatis native unit/regression (bitstream, DCT, motion+SIMD, temporal/DC/AC, transform audio, PCM timeline, rate, container index/bounds). Checkout SHA-256 dan artifact debug tetap valid. Test FFmpeg decode/reconstruction dalam host toolchain; tidak ship FFmpeg runtime.
+- [ ] Siapkan corpus legal/user-owned/sintetik: static, gradient, fine texture/noise, fast movement, scene cuts, lighting, 720p30, 1080p30/60, source 24/25/30/60, silent/stereo/mono, offset, VFR, short/25s/long. Simpan generator/metadata/hash, bukan aset game/RAD executable.
+- [ ] Matriks Android: beberapa perangkat ARM64, API minimal/versi target yang tersedia, vendor MediaCodec berbeda; test 30/60, quality low/high, bitrate achievable/infeasible, size, lossless pendek, no audio, cancellation, storage/error, repeated jobs. Test binary signed/optimized yang sama dengan calon release.
+- [ ] Matriks GTA V in-game terhadap fixture yang sah: tidak crash/black frame/shadow/stale pixel, audio jelas stereo/no dropout, A/V sync, logo/load transition; batas loading >25s dicatat sebagai behavior game jika terbukti. Pisahkan test playback FFmpeg/player dari in-game.
+- [ ] Profil size APK, performance, memory/thermal; review keamanan storage, dependency/source/license/private data. Distribusi LGPL/notice/source/build instructions sesuai audit sebelum publikasi. Dokumentasikan unsupported format, known issues, how to use, privacy.
+- [ ] Gate RC: tidak ada P0 open, P1 yang memengaruhi scope ditutup atau diterima pemilik dengan batas jelas. No untested experiment default. Reproducible build/signed install/update/export dan GTA pass. Update TEST_RESULTS dengan commit/source/settings/device/build/result/evidence. RC minimal satu siklus QA penuh; jika gagal buat RC berikutnya, jangan publish.
+
+## Fase 8 — Final release standalone (usulan 1.0.0)
+
+- [ ] Pemilik menyetujui scope, nama, versionName/code (code > 4 dan monoton terhadap semua versi yang pernah dipasang), lisensi, signed APK dan distribusi. Nomor 1.0.0 usulan, tidak ditetapkan otomatis.
+- [ ] Konfigurasi release Gradle/R8 hanya setelah diuji native library loading; signing dengan keystore permanen/secret aman dan backup pemilik. Audit tidak ada secret/aset proprietary. Test clean install dan upgrade sesuai signing key; debug key berbeda bisa butuh reinstall, jelaskan jika berlaku.
+- [ ] Siapkan workflow tagged build/release, artifact APK ARM64 signed, SHA-256 checksum, source archive, release notes/changelog, README tutorial, lisensi/notice/source obligation, known limitations. Uji workflow pada candidate terlebih dahulu.
+- [ ] Final manual check: CI success, verify APK signature/package/version/checksum, install dan ulang test GTA pada APK **exact release**, ukuran dan audio sesuai, export normal.
+- [ ] Dengan persetujuan pemilik, buat tag/release GitHub (mis. v1.0.0), unggah artifact yang telah diuji, verifikasi unduhan. Repository saat ini private; ubah public **hanya atas instruksi eksplisit**. Jangan publish otomatis ketika checkpoint selesai.
+- [ ] Simpan rollback plan: last signed stable release/tag serta release notes, source commit, backup key milik pemilik. Jangan mengganti artifact diam-diam; perbaikan melalui patch version resmi. Update PROJECT_STATE menjadi released setelah bukti publication.
+- [ ] Post-release: triage issue, reproduce dengan fixture, regression setiap hotfix, patch releases.
+
+## Fase 9 — Setelah standalone final (opsional, jalur proyek GTA5 Tools)
+
+- [ ] Evaluasi integrasi modul Bink Converter dengan GTA5 Tools, bukan syarat release standalone kecuali diminta. Pisahkan UI/orchestration dari engine API, namespace/shared native libs/cache, signing, error/cancel dan action navigation. Pertahankan converter standalone untuk A/B dan rollback.
+- [ ] Gabungkan hanya dengan persetujuan pemilik setelah integrasi regression (RPF/OIV/YTD/audio/dll tidak terdampak). Hindari menggandakan engine atau menarik binary closed-source pihak ketiga. Uji semua fitur app induk sebelum release baru.
+
+## Aturan kerja tiap milestone
+
+Buat commit/branch terukur dari baseline tervalidasi; catat implementasi, host checks, CI run, exact Android config, manual GTA result dan known issues. Gunakan flag default OFF untuk eksperimen sampai evidence. Jangan tandai checklist sebelum bukti; jika roadmap berubah, tulis alasan dan persetujuan. Jika akun ChatGPT berganti, repo ini tetap sumber rencana dan checkpoint.

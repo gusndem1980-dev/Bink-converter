@@ -1,0 +1,169 @@
+# CHANGELOG — Bink Converter
+
+Riwayat berdasarkan source repository, README desktop yang dipertahankan, commit Git dan catatan uji pemilik sampai 27 Desember 2026. **BUKAN daftar GitHub Release resmi**. M0/M1/M2 adalah milestone eksperimen; Gradle APK masih 0.4-conversion-preview (versionCode 4). Versi dan release berikutnya hanya diisi jika benar-benar dikerjakan.
+
+- **Verified source**: perubahan tertulis di README baseline atau Git commit.
+- **Archive-only / evidence limited**: nama arsip/sampel tercatat pada histori, isi/diff tidak dapat diverifikasi pada sesi handoff. Tidak menebak fitur atau hasil per versi. Beberapa arsip pra-GitHub tidak dapat dibuka kembali karena referensi file tidak cocok; jika dibutuhkan, pemilik dapat menyediakan ZIP/README asli.
+- Hasil GTA/Android lengkap, termasuk kegagalan, lihat [TEST_RESULTS.md](TEST_RESULTS.md).
+
+## M2.3.x — Android, urutan terbaru dahulu
+
+### M2.3.9 preview — 27 Desember 2026 checkpoint
+[Commit 37a062b3fb35](https://github.com/gusndem1980-dev/Bink-converter/commit/37a062b3fb35befed8ee6c0999b5376c70b5ce35c9b04e6a9ce456bd7a27430c), [CI #31](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51967351157), SUCCESS.
+- Experimental Motion Inter DCT opt-in untuk bitrate/size: shortlist legal shifted references ±4, sampled score SIMD, full 64-pixel comparison tiga kandidat, residual transform exact reconstruction gate dan estimated cost margin. Tambahkan motion residual count melalui JNI/UI. Native `motion-kbps=`, pertahankan `inter-kbps=` dan default `kbps=`.
+- Native regression + FFmpeg exact PASS, ukuran lokal campuran. Stable mode byte-identik pada fixtures. GTA test **PENDING**, bukan stable/final.
+
+### M2.3.8 preview
+[Commit dbea383f8354](https://github.com/gusndem1980-dev/Bink-converter/commit/dbea383f8354d8d83bbb7db1d6a91c53c718cd07a41352cd2981786fe630d767), [CI #30](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51964615877).
+- Opt-in center DC/AC residual hanya setelah stable temporal reject, bounded reconstruction dan cost margin; type 7, count Inter/AC, no change audio/timing/default. Native CLI `inter-kbps=N`.
+- GTA visual/audio PASS. 1080p60 20k target → 43.672 kbps, 82,09 MB, 4:56 satu pass, Inter 15.061/AC 14.900. Savings 0,16%, time +12s dibanding recovery; tetap opt-in.
+
+### M2.3.7r recovery preview
+[Commit b5053a47fe6b](https://github.com/gusndem1980-dev/Bink-converter/commit/b5053a47fe6bd8cfdfe946f955975181d0c2e493c6d07579ef7d4b61219a2776), [CI #29](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51962094180).
+- Restore M2.3.6 block decisions, spatial reconstruction, quality range. Hapus efek pressure/center preference dari jalur stable; pertahankan rate flags dan skip saturated retry, time/pass UI; tambah regression displaced match.
+- GTA visual PASS; 82,22 MB, 43.739 kbps, 4:44 satu pass. Stable fallback. Target gagal.
+
+### M2.3.7 preview — visual regression, **do not use as stable**
+[Commit 6c7fd801551b](https://github.com/gusndem1980-dev/Bink-converter/commit/6c7fd801551bf534663e7398356abd56b3eeec8bd97ff34232f85aa0f1ef8b08), [CI #22](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51960456789).
+- Rate-pressure spatial compression, bounded center-first motion preference, extended rate range; native rate flags, saturation measurement, skip futile retry, conversion time, pass count.
+- 78,63 MB, 41.810 kbps, 1:16; GTA **FAIL** shadow/pixel tertinggal. Rate/status/timing yang berguna dipertahankan di recovery, prediksi/rekonstruksi dikembalikan. Jangan reintroduce tanpa isolated test.
+
+### M2.3.6 preview
+[Commit 6826ee0dc42f](https://github.com/gusndem1980-dev/Bink-converter/commit/6826ee0dc42ffb8e13e8abba0d0e224f006cc82f253205f71a76097b3622cdfa), [CI #15](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51955697319).
+- Prune temporal search tanpa mengubah deterministic raster tie break; bulk-copy YUV rows/stride, toleransi pembulatan microsecond timestamp 60 FPS, regression test.
+- 1080p60 target 20k; GTA PASS, 43.739 kbps, 82,22 MB, 9:23; target tidak tercapai. Baseline visual untuk recovery.
+
+### M2.3.5.2 preview
+[Commit f887cd80ffed](https://github.com/gusndem1980-dev/Bink-converter/commit/f887cd80ffed73c935909275850426af11d1d3a5f5f73c0dab052c816d485e09).
+- Measure video bitrate and final mux size, retry target sekali, retain closest completed output, tampilkan deviation dan actual output; jaga storage Quality/Lossless.
+- Sample 30 fps target 5000 → 5000 kbps; 10000 → 9694; size target 7 → 6,88 MB. Quality 50/100 dilaporkan lulus.
+
+### M2.3.5.1 preview
+[Commit 8470ba2c80ac](https://github.com/gusndem1980-dev/Bink-converter/commit/8470ba2c80acf34a8d819180ec3aadbfc01dd965cc612de489289caeb58df145).
+- Pisahkan Lossless dari maksimum visual quality. Peringatan ukuran sangat besar, q100 exact YUV sebagai mode khusus; Q100 visual menjadi q99.
+
+### M2.3.5 preview
+[Commit 3873f9cd853e](https://github.com/gusndem1980-dev/Bink-converter/commit/3873f9cd853e5ebd6df1b7c710596dfbdd80e41b1b8160ce84703550c4ea6b80).
+- Mode Quality, Video bitrate dan Target total-size approximate pada Android.
+
+### M2.3.4
+[Commit ae61a88b6bbc](https://github.com/gusndem1980-dev/Bink-converter/commit/ae61a88b6bbc24f2e900aeedff94dee89e5791d7dff07218eeb430e1435d77e4).
+- Enable bounded temporal prediction pada Android, mempertahankan fast DCT dan parallel planes.
+
+### M2.3.3
+[Commit d6829caa32a2](https://github.com/gusndem1980-dev/Bink-converter/commit/d6829caa32a2b760736cde87068b8d28381cdc7b7c4223482a07200a432df63b).
+- Enable parallel Y/U/V plane encoding Android, native join per frame.
+
+### M2.3.1
+[Commit 492c52f371e8](https://github.com/gusndem1980-dev/Bink-converter/commit/492c52f371e823a4811c1369e079a47447f5675381ef254794fb3d3181484578).
+- Enable separable fast DCT pada Android; catat durasi native stage.
+
+Versi M2.3.2 atau M2.1/M2.2 tidak tercatat sebagai milestone di Git history yang diperiksa; tidak mengisi changelog fiktif.
+
+## M2.0.x — Port MP4 Android
+
+### M2.0.6 preview
+[Initial source commit fc55d27c04a1](https://github.com/gusndem1980-dev/Bink-converter/commit/fc55d27c04a15bc38e10e58706bdf5d6cfcc6619b5760db7ca941309145f4347).
+- Snapshot pertama source Android yang dapat diaudit di repo: Kotlin UI, SAF, MediaExtractor/MediaCodec, video CFR/YUV, PCM timeline/audio, JNI binkbridge C++17, convert/export, cancel/progress, baseline desktop, native/test fixtures, Android workflow.
+- Perbaikan CI setelah import: Ubuntu 24.04, SHA-256 Git object format dan exact commit checkout (`6e457ab356d9`, `7a18d0d726d0`), hilangkan obsolete SDK tools installer (`f244d39d1eb6`). Pengguna mengonfirmasi Android CI sukses dan konversi in-game normal. Tidak menyamakan debug artifact dengan release.
+
+Versi awal Android sebelum repo: **M2.0.1**, **M2.0.3**, **M2.0.4-preview**, **M2.0.5-preview** masing-masing tercatat sebagai ZIP pengembangan, **M2.0.6-preview** diimpor ke repo. Detail delta tiap ZIP belum dapat diverifikasi; jangan menganggap fitur tertentu berasal dari versi tertentu hanya karena urutan nama. M2.0.2 tidak tercatat. Target fase ini adalah port desktop ke Android dengan native decode/JNI dan aplikasi converter.
+
+## M1.15.x — Desktop MP4 integration
+
+Referensi [baseline/README.md](baseline/README.md) (isi tersimpan dalam source initial).
+| Versi | Perubahan terverifikasi | Catatan |
+|---|---|---|
+| M1.15.5 | JSON stage/weighted progress, encoder FPS/ETA, SIGINT/SIGTERM cancel group dan temp cleanup | POSIX, test silent/4-pass/cancel |
+| M1.15.4r | Gunakan structural dummy BIK untuk estimasi audio overhead, hindari satu full video probe | audio tetap dua encode, hard size refuses overshoot; sample decode PASS |
+| M1.15.4 preview | MP4 converter mode bitrate dan target bytes fast/precise/hard; audio overhead Q0 encode + mux | compile/syntax pass, E2E test timed out |
+| M1.15.3 | Normalisasi PTS ke video start, CFR, positive audio offset silence dan negative trim | desktop delayed audio test |
+| M1.15.2r3 | Optional SSE2/NEON motion score dengan fallback scalar, default tidak berubah | 100k host comparisons, ARM64 runtime belum diuji |
+| M1.15.2r2 | Early intra DCT candidate rejection via exact bit cost, cache inter cost | output identik short fixture |
+| M1.15.2r | Exact co-located fast path, progress tiap 30 frame | regression identik |
+| M1.15.1 | FFmpeg decode MP4 → raw YUV/PCM, encode/mux native, quality/fps/audio options; output publish tanpa overwrite | desktop prototype, synthetic stereo/silent host PASS |
+
+M1.15.4r dan .5 arsip juga tercatat. Tidak ada klaim port Android pada fase desktop.
+
+## M1.14.x — Native Bink audio dan kompatibilitas
+
+Referensi [baseline/audio/README.txt](baseline/audio/README.txt) dan arsip/laporan pengujian.
+| Versi | Bukti dan status |
+|---|---|
+| M1.14.9r | Native streaming audio mux, mempertahankan preload 18 nonempty packet, video index streaming, 44.1kHz mono/stereo input native, pad/truncate, output .partial rename. Q0/Q100 byte-identik hasil GTA-tested M1.14.9; 30/60s host PASS (repeat sample), GTA extended pending. |
+| M1.14.9 | Baseline audio yang GTA-tested, Python postprocess preload 18 nonempty packets; Q0/Q50/Q100 output fixture tercatat. Detail tambahan tidak diasumsikan. |
+| M1.14.8r2 | ZIP dan sample A/B BIK/reference MP4 tercatat; diagnostic iteration, detail delta belum diverifikasi. |
+| M1.14.8r | ZIP diagnostic, fixture preload dan RAD-audio untuk diagnosis; tidak mengasumsikan hasil final tiap fixture. |
+| M1.14.8 | Fixture speech/music BIK/reference MP4 tercatat; audio compatibility test. Exact source diff belum tersedia. |
+| M1.14.4–M1.14.7 | ZIP gabungan audio M1.14.4-7, sample mono/stereo; detail masing-masing revisi belum diverifikasi. |
+| M1.14.3 | ZIP audio tercatat, detail delta belum diverifikasi. |
+| M1.14.2 | ZIP audio tercatat, detail delta belum diverifikasi. |
+| M1.14.1 | ZIP analysis tercatat, detail delta belum diverifikasi. |
+
+Riwayat tester fase audio: pernah mengalami kontinu tone, menguji mono/stereo, lalu konfirmasi native stereo dua channel normal/tidak patah dan sample A/C normal. Hubungkan per build hanya jika ada screenshot/source evidence; jangan mengaitkan laporan ke versi tanpa kepastian.
+
+## M1.13.x — Quality, rate control dan optimasi encoder
+
+Referensi [baseline/video/README.txt](baseline/video/README.txt).
+| Versi | Perubahan terverifikasi / status |
+|---|---|
+| M1.13.6e | Optional ARM64 NEON residual motion score, scalar fallback, same integer score/order; ARM64 runtime validation pending pada saat itu. |
+| M1.13.6d | Optional parallel planes (Y caller, U/V async; stream Y,V,U), atomic stats, satu session. |
+| M1.13.6c | Optional coarse-to-fine cross search untuk Inter AC residual motion, tidak menjamin optimal; default exhaustive. |
+| M1.13.6b | Optional separable fast forward DCT; floating summation dapat mengubah output; exact reconstruction di 6-frame HD sample. |
+| M1.13.6 | Reuse intra DCT candidate, prune temporal by partial error. |
+| M1.13.5 | Fixture A–E dan long A tercatat dalam histori; tidak tersedia source changelog yang memastikan perubahan. |
+| M1.13.4 | Optional scene detection sampled luma MAD, threshold/gap dan lookahead untuk flash. |
+| M1.13.3r | Accelerated correction/bracket midpoint, up to 4 passes; hard size rejects oversized. |
+| M1.13.3 | CLI target bytes fast/precise; fast one encode, precise up to four passes, closest result, stop within 2%; bukan per-frame two-pass. |
+| M1.13.2r | Initial quality heuristic, remaining budget feedback, smoothing, q step cap; tolerance 5%; sample host pass. |
+| M1.13.2 | Experimental single-pass `kbps=` feedback q0–99; tolerance 10%, no guarantee. |
+| M1.13.1 | Slider q0–100, piecewise interpolation preset limits; q100 lossless, q99 DCT; no monotonic size guarantee. |
+
+## M1.12.x — DCT dan reconstructed prediction
+
+| Versi | Perubahan terverifikasi |
+|---|---|
+| M1.12.6r3 | Adaptive Inter AC quantization 0–15, experimental. |
+| M1.12.6r2 | Optional ±4 residual motion search, q0, compare center + best candidate. |
+| M1.12.6r | AC gate after exact alternatives, cost margin 40 bits, DC path tetap existing; q0 zero vector. |
+| M1.12.6 | Experimental full AC residual, q0 zero vector. |
+| M1.12.5 | Experimental DC-only INTER_BLOCK q0 zero vector. |
+| M1.12.4 | Experimental lossy skip/motion on reconstructed reference, periodic keyframes, per-block error bounds. |
+| M1.12.3 | Integer reconstruction, exact YUV reference buffer, recon dump, all-keyframe lossy. |
+| M1.12.2 | Adaptive intra quant 0–15, ultra/high/balanced/low/lossless presets; approximate gates. |
+| M1.12.1 | Full 63 AC positions dan hierarchical significance/cost fallback; q0. |
+| M1.12 | Experimental low-frequency intra DCT dc+3 AC, all-keyframe lossy; fast/quality lossless. |
+
+## M1.0–M1.11 — Container dan lossless encoder
+
+| Versi | Perubahan terverifikasi / status |
+|---|---|
+| M1.11 | Lossless RUN scan 0 / vertical serpentine, DP literal/repeat, RAW fallback. |
+| M1.10 | Sample C/D BIK tercatat; exact delta tidak ada pada baseline README. |
+| M1.9 | Explicit terminal EOF index (N+1), shifted frame offsets, strict inspector. |
+| M1.8 | Fast radius 2/pattern first, Quality radius 4/motion first, keduanya lossless. |
+| M1.7 | Adaptive exact motion before PATTERN untuk changed nonflat, size/speed tradeoff. |
+| M1.6 | Fixed-size block/row memcpy, early-exit memcmp, bitstream sama. |
+| M1.5 | Exact integer MOTION, signed vector bundle, ±4 inbounds. |
+| M1.4 | Lossless two-color PATTERN dan pattern bundle. |
+| M1.3 | All-SKIP rows, prefetch nonempty color bundle, per-plane temporary row. |
+| M1.2 | Support even heights termasuk 1080, constant uniform type bundle, edge replicate. |
+| M1.1 | Experimental silent BIKi streaming + periodic keyframe, seekable YUV. |
+| M1.0 | ZIP Bink-M1.0 tercatat; detail perubahan pra-baseline belum diverifikasi. |
+
+## M0.x — Eksplorasi awal
+
+Arsip **M0.3**, **M0.4**, **M0.5**, **M0.6** tercatat sebagai ZIP; prototipe pra-GitHub. Isi perubahan individual belum dapat diaudit pada checkpoint; jangan menandai fitur/kompatibilitas tiap versi tanpa source README/diff. Jika arsip tersedia kembali, lengkapi baris berdasarkan bukti. Tidak ada data terverifikasi M0.1/M0.2.
+
+## Rencana, bukan changelog yang sudah selesai
+
+M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability; M2.6.x → feature completion; M3.0 → UI/UX; M3.1 → QA/beta/RC; standalone final (nomor 1.0.0 usulan); integrasi GTA5 Tools opsional setelah standalone. Lihat checklist [ROADMAP.md](ROADMAP.md). Jangan menambahkan "Fixed" atau "Released" sebelum commit/test/publikasi terbukti.
+
+## Format entry versi berikutnya
+
+- Versi/milestone, tanggal, commit dan build link.
+- Added / Changed / Fixed / Disabled atau rollback + alasan.
+- Test host, Android CI, Android conversion, GTA visual/audio/sync — pisah status.
+- Ukuran, bitrate, durasi/pass, source/settings dan limit/risk; known issues yang ditutup/dibuka.
+- Gate selanjutnya. Simpan versi gagal sebagai catatan, bukan menghapusnya.
