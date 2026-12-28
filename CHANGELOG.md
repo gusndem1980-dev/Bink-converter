@@ -1,6 +1,6 @@
 # CHANGELOG — Bink Converter
 
-Riwayat berdasarkan source repository, README desktop yang dipertahankan, commit Git dan catatan uji pemilik sampai 27 Desember 2026. **BUKAN daftar GitHub Release resmi**. M0/M1/M2 adalah milestone eksperimen; Gradle APK masih 0.4-conversion-preview (versionCode 4). Versi dan release berikutnya hanya diisi jika benar-benar dikerjakan.
+Riwayat berdasarkan source repository, README desktop yang dipertahankan, commit Git dan catatan uji pemilik sampai 28 Desember 2026. **BUKAN daftar GitHub Release resmi**. M0/M1/M2 adalah milestone eksperimen; Gradle APK masih 0.4-conversion-preview (versionCode 4). Versi dan release berikutnya hanya diisi jika benar-benar dikerjakan.
 
 - **Verified source**: perubahan tertulis di README baseline atau Git commit.
 - **Archive-only / evidence limited**: nama arsip/sampel tercatat pada histori, isi/diff tidak dapat diverifikasi pada sesi handoff. Tidak menebak fitur atau hasil per versi. Beberapa arsip pra-GitHub tidak dapat dibuka kembali karena referensi file tidak cocok; jika dibutuhkan, pemilik dapat menyediakan ZIP/README asli.
@@ -11,7 +11,7 @@ Riwayat berdasarkan source repository, README desktop yang dipertahankan, commit
 ### M2.3.9 preview — 27 Desember 2026 checkpoint
 [Commit 37a062b3fb35](https://github.com/gusndem1980-dev/Bink-converter/commit/37a062b3fb35befed8ee6c0999b5376c70b5ce35c9b04e6a9ce456bd7a27430c), [CI #31](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51967351157), SUCCESS.
 - Experimental Motion Inter DCT opt-in untuk bitrate/size: shortlist legal shifted references ±4, sampled score SIMD, full 64-pixel comparison tiga kandidat, residual transform exact reconstruction gate dan estimated cost margin. Tambahkan motion residual count melalui JNI/UI. Native `motion-kbps=`, pertahankan `inter-kbps=` dan default `kbps=`.
-- Native regression + FFmpeg exact PASS, ukuran lokal campuran. Stable mode byte-identik pada fixtures. GTA test **PENDING**, bukan stable/final.
+- Native regression + FFmpeg exact PASS, ukuran lokal campuran. Stable mode byte-identik pada fixtures. GTA test 28 Desember: tester menyatakan normal; audio/sync tidak dirinci terpisah. 82,07 MB, 43.660 kbps (+118,3%), 5:04, 1 pass, Inter 16.961/AC 16.798/motion 2.091. Ukuran hanya turun 0,02 MB dari M2.3.8, waktu +8 s: tetap opt-in, bukan stable/final. Next M2.4.0 profiling rate floor.
 
 ### M2.3.8 preview
 [Commit dbea383f8354](https://github.com/gusndem1980-dev/Bink-converter/commit/dbea383f8354d8d83bbb7db1d6a91c53c718cd07a41352cd2981786fe630d767), [CI #30](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51964615877).

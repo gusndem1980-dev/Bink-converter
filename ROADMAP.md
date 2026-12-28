@@ -1,6 +1,6 @@
 # ROADMAP — seluruh tahapan sampai final release
 
-Checkpoint 27 Desember 2026 · Bink Converter Android  
+Checkpoint 28 Desember 2026 · Bink Converter Android  
 Ini adalah rencana penerusan pengembangan, bukan janji bahwa setiap algoritme tertentu pasti berhasil. Prioritas dan gate di bawah mengikat proses pengujian; nomor milestone setelah M2.3.9 adalah **usulan penamaan** dan dapat disesuaikan berdasarkan hasil nyata. Rilis final hanya dengan persetujuan pemilik repo.
 
 ## Prinsip urutan
@@ -32,9 +32,9 @@ Ini adalah rencana penerusan pengembangan, bukan janji bahwa setiap algoritme te
 - [x] M2.3.7 gagal visual; recovery M2.3.7r lulus dan menjadi baseline stabil. Jaga output stable.
 - [x] M2.3.8 center residual opt-in: GTA visual/audio PASS, manfaat ukuran kecil.
 - [x] M2.3.9 motion residual opt-in: host regression/FFmpeg PASS, Android CI #31 SUCCESS.
-- [ ] **Gate/resume pertama:** test in-game M2.3.9 (bagian tepat di bawah). Sampai selesai, jangan menandai M2.3.9 sebagai GTA-stable.
+- [x] **Gate/resume pertama:** M2.3.9 ON diuji di GTA; tester melaporkan normal (audio/sync tidak dirinci terpisah). 82,07 MB, 43.660 kbps, 5:04, 1 pass. Penghematan marginal, mode tetap opt-in. Lanjut M2.4.0 profiling, bukan promosi eksperimen.
 
-### Prosedur resume M2.3.9 (wajib)
+### Prosedur tes M2.3.9 (historis; gunakan kembali untuk regresi)
 
 1. Pakai [Build #31](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51967351157) / commit engine `37a062b3fb35befed8ee6c0999b5376c70b5ce35c9b04e6a9ce456bd7a27430c`. Rebuild jika artifact expired.
 2. Pakai source Full HD yang sama; FPS=60; Video bitrate=20000 kbps; centang Experimental Motion Inter DCT; Audio quality=100; Include audio=ON. Jangan ganti source atau setting saat membandingkan. Simpan hash/source metadata jika pemilik menyediakannya, bukan media copyrighted di repo.
@@ -42,7 +42,7 @@ Ini adalah rencana penerusan pengembangan, bukan janji bahwa setiap algoritme te
 4. PASS visual/audio hanya bila gambar mulus tanpa shadow/ghost/pixel stale, rusak/crash, dan suara stereo jelas, tidak putus/desync. Jika gagal, kembalikan flag OFF dan isolasi: jangan ubah banyak hal sekaligus. Jika pass tetapi savings/speed tidak layak, catat no practical gain; simpan sebagai eksperimen host atau nonaktifkan pada release.
 5. Catat hasil dan keputusan pada TEST_RESULTS/PROJECT_STATE/KNOWN_ISSUES/CHANGELOG/ROADMAP sebelum memilih fase berikut.
 
-## Fase 3 — Compression R&D (usulan M2.4.x)
+## Fase 3 — Compression R&D (usulan M2.4.x; tahap berikutnya)
 
 Tujuan: rate control lebih efektif tanpa cacat visual, bukan memaksa angka ukuran dengan menurunkan kualitas secara tidak terkendali. Kendala BIK-002/004.
 

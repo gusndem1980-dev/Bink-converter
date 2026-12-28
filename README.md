@@ -1,8 +1,8 @@
 # Bink Converter — Android development preview
 
-## Mulai di sini — checkpoint pengembangan 27 Desember 2026
+## Mulai di sini — checkpoint pengembangan 28 Desember 2026
 
-Pengembangan dijeda pada **M2.3.9 preview**. [Android CI Build #31](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51967351157) berhasil; uji GTA V M2.3.9 masih pending. Encoder stabil recovery M2.3.7r tetap menjadi default. M2.3.8 lulus visual/audio tetapi peningkatan kompresi marginal.
+Pengembangan dilanjutkan dari **M2.3.9 preview**. [Android CI Build #31](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51967351157) berhasil; uji GTA V M2.3.9 dilaporkan normal pada 28 Desember (audio/sync tidak dirinci terpisah). Hasil 82,07 MB, 43.660 kbps (+118,3%), 5:04, 1 pass; penghematan hanya 0,02 MB dari M2.3.8. Encoder stabil recovery M2.3.7r tetap menjadi default. M2.3.8 lulus visual/audio tetapi peningkatan kompresi marginal.
 
 | Dokumen | Isi |
 |---|---|
@@ -13,7 +13,7 @@ Pengembangan dijeda pada **M2.3.9 preview**. [Android CI Build #31](https://gith
 | [CHANGELOG.md](CHANGELOG.md) | Riwayat versi, perubahan terverifikasi dan bagian arsip yang belum dapat diaudit |
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Keterbatasan/bug, prioritas dan syarat penyelesaian |
 
-**Melanjutkan proyek:** baca PROJECT_STATE → ROADMAP → KNOWN_ISSUES → ARCHITECTURE → TEST_RESULTS → CHANGELOG. Mulai dari uji in-game Build #31, bukan mengulang pengembangan dari nol. Jangan mengubah encoder/audio stable atau merilis APK final sebelum gate tercapai. Repo tetap private kecuali pemilik menyetujui publikasi.
+**Melanjutkan proyek:** baca PROJECT_STATE → ROADMAP → KNOWN_ISSUES → ARCHITECTURE → TEST_RESULTS → CHANGELOG. Uji in-game Build #31 sudah dilaporkan normal; lanjut M2.4.0 Compression Profiling tanpa mengubah engine stable, bukan mengulang pengembangan dari nol. Jangan mengubah encoder/audio stable atau merilis APK final sebelum gate tercapai. Repo tetap private kecuali pemilik menyetujui publikasi.
 
 Bagian di bawah adalah catatan historis technical preview; instruksi "next test" yang lama tidak menggantikan checkpoint PROJECT_STATE/ROADMAP.
 
@@ -53,4 +53,4 @@ g++ -O2 -std=c++17 -pthread app/src/main/cpp/video/test_temporal.cpp -o /tmp/bin
 - Use the existing Bink type-7 motion-vector/residual encoding; no change to audio, frame timing, input resolution, stable temporal search, quality range, or default mode. Android shows the number of actual displaced residual blocks in the retained result. Native CLI `motion-kbps=N`; `inter-kbps=N` remains the M2.3.8 co-located experiment; `kbps=N` remains stable.
 - Local 720p30 Q50 and 5,000 kbps outputs and the previous co-located residual fixture were byte-identical. Tests: 10,001 temporal comparisons, corrected positive/negative motion vectors, frame edges, DC/AC/bounds/cost gates, 1,000 sampled scalar/SIMD comparisons. FFmpeg exact reconstruction compared byte-for-byte on two moving 320x240 fixtures and a 12-frame 1080p60 noisy fixture with 484 displaced residuals. This is not an Android or GTA V compatibility certification.
 - Video-only native results, same source and target per pair (M2.3.8 -> M2.3.9): 60-frame noisy 1080p60 7,167,620 -> 7,134,840 bytes (2,524 displaced residual blocks); upscaled 1080p60 sample 2,463,880 -> 2,463,880 bytes (0 displaced residual blocks); moving DC fixture 614,312 -> 606,456 bytes (1,674 displaced blocks); moving AC fixture 641,192 -> 644,008 bytes (274 displaced blocks). Motion search adds CPU work; file size can increase. These local samples do not demonstrate attainment of the user's 20,000 kbps target.
-- Next Android test: same Full HD MP4, 60 FPS, 20,000 kbps, audio quality 100, stereo enabled, check Experimental Motion Inter DCT. Report visual/audio, actual bitrate/size, elapsed time/pass count, Inter/AC counts and Motion residual count. Disable the checkbox if there is any visual regression.
+- Android test 28 Dec 2026: same configured Full HD 60 FPS / 20,000 kbps / stereo audio quality 100 / motion enabled. Tester reported in-game normal (audio/sync not separately detailed). 82.07 MB, actual 43,660 kbps, +118.3%, 5:04, one pass, saturated retry skipped; 16,961 Inter / 16,798 AC / 2,091 motion blocks. Only 0.02 MB smaller than M2.3.8, eight seconds slower. Keep opt-in. Next: M2.4.0 profiling of the compression floor.

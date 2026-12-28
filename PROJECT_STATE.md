@@ -1,6 +1,6 @@
 # PROJECT STATE — Bink Converter
 
-**Checkpoint penghentian sementara:** 27 Desember 2026  
+**Checkpoint pengembangan:** 28 Desember 2026 (resume setelah handoff 27 Desember)  
 **Repository:** [gusndem1980-dev/Bink-converter](https://github.com/gusndem1980-dev/Bink-converter)  
 **Branch:** `main` (private pada saat checkpoint; jangan ubah visibilitas tanpa persetujuan pemilik).  
 **Status:** development preview, belum final release.
@@ -21,7 +21,7 @@ Membangun converter MP4 → BIK (BIKi/Bink 1) native untuk Android, dengan audio
 | Platform | API 26 minimum, compile/target SDK 35, ARM64; APK debug |
 | Jalur stabil | M2.3.7r, commit [b5053a47fe6b](https://github.com/gusndem1980-dev/Bink-converter/commit/b5053a47fe6bd8cfdfe946f955975181d0c2e493c6d07579ef7d4b61219a2776), Build #29; output default M2.3.9 dipertahankan byte-identik pada fixture regresi. |
 | Eksperimen terdahulu yang lolos in-game | M2.3.8, Build #30: visual dan audio normal, tetapi penghematan ukuran hanya 0,16% relatif M2.3.7r. |
-| Eksperimen terbaru | M2.3.9, Motion-Compensated Inter DCT, mode opt-in. Native tests PASS, Android CI PASS, uji in-game belum dilaporkan saat checkpoint. |
+| Eksperimen terbaru | M2.3.9, Motion-Compensated Inter DCT, mode opt-in. Native tests PASS, Android CI PASS, tester melaporkan "In game normal" pada 28 Desember. 82,07 MB, 43.660 kbps (+118,3%), 5:04, satu pass. Manfaat ukuran marginal; tetap opt-in. |
 | Target paling sulit | 1920×1080, 60 fps, target video 20.000 kbps; hasil stabil aktual 43.739 kbps. Belum tercapai. |
 
 Commit dokumentasi handoff dapat menjadi HEAD terbaru setelah checkpoint engine di atas; ini tidak berarti engine berubah. Gunakan commit/hash serta build yang sesuai ketika membandingkan hasil.
@@ -47,14 +47,13 @@ Commit dokumentasi handoff dapat menjadi HEAD terbaru setelah checkpoint engine 
 6. Lolos CI atau FFmpeg bukan berarti lolos GTA V. Stabilitas hanya dinyatakan untuk kombinasi yang sudah diuji.
 7. Jangan menyertakan executable RAD Tools, aset game, materi media tanpa hak distribusi, keystore atau token di release. Tinjau lisensi sumber/format sebelum publikasi.
 
-## Tepat di sini mulai sesi berikutnya
+## Tahap berikutnya — M2.4.0 Compression Profiling
 
 1. Baca [ROADMAP.md](ROADMAP.md), [KNOWN_ISSUES.md](KNOWN_ISSUES.md), [ARCHITECTURE.md](ARCHITECTURE.md), [TEST_RESULTS.md](TEST_RESULTS.md) dan [CHANGELOG.md](CHANGELOG.md).
-2. Unduh APK debug Build #31 (atau rebuild commit engine yang sama). Jangan menganggap sudah diuji hanya karena CI hijau.
-3. Pakai **MP4 Full HD yang sama dengan tes M2.3.7r/M2.3.8** (sekitar 14 MB menurut tester; file source/hash asli belum tersedia di repo untuk eksperimen terakhir). Atur FPS 60, Video bitrate 20000 kbps, Audio quality 100, Include audio aktif, Experimental Motion Inter DCT aktif. Ekspor BIK, uji GTA V; laporkan screenshot, size, actual kbps, deviation, elapsed, passes, Inter/AC/motion blocks, visual dan audio.
-4. Bandingkan dengan M2.3.7r (82,22 MB; 43.739 kbps; 4:44; 1 pass) dan M2.3.8 (82,09 MB; 43.672 kbps; 4:56; 1 pass). Uji switch OFF sebagai kontrol apabila hasil aneh. Prioritas: tidak ada ghosting/pixel stale, crash, putus audio, atau desync.
-5. Jika gagal visual, hentikan jalur eksperimen dan gunakan default. Jika lolos tetapi ukuran/speed tidak ekonomis, **jangan otomatis mengejar eksperimen marginal berikutnya**. Lanjut profiling rate floor dan desain kompresi yang terukur sesuai roadmap.
-6. Catat hasil baru ke TEST_RESULTS, update PROJECT_STATE, CHANGELOG, KNOWN_ISSUES dan checklist ROADMAP pada setiap milestone. Simpan baseline yang sudah lulus sebelum perubahan.
+2. Uji M2.3.9 ON Build #31 telah dilaporkan normal di GTA. Screenshot menunjukkan FPS 60, video bitrate 20000 kbps, audio quality 100, stereo aktif dan motion eksperimen aktif; 82,07 MB, 43.660 kbps, +118,3%, 5:04, 1 pass, Inter 16.961, AC 16.798, Motion 2.091. Audio/sync tidak dilaporkan terpisah; konfirmasi saat regression berikut.
+3. Dibanding M2.3.8: size turun 0,02 MB (~0,024%), bitrate turun 12 kbps, waktu bertambah 8 detik. Dibanding M2.3.7r: size turun 0,15 MB (~0,18%), waktu bertambah 20 detik. Target tetap gagal dan rate floor jenuh.
+4. Keputusan: pertahankan M2.3.7r encoder default, jangan promosikan M2.3.9 atau mengejar motion residual tambahan sebelum profiling. M2.4.0 adalah instrumentasi diagnostik tanpa mengubah pilihan blok/bitstream: catat frame/plane/block/quant/rate floor serta timing per tahap, bandingkan kontrol bit-identik; kumpulkan profil source tester.
+5. Catat perubahan dan hasil baru ke TEST_RESULTS, PROJECT_STATE, CHANGELOG, KNOWN_ISSUES dan ROADMAP. Jangan ubah audio, resolution, FPS, atau quality limits dalam tahap profiling.
 
 ## Scope checkpoint
 

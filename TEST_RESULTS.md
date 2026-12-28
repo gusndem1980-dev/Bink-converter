@@ -1,6 +1,6 @@
 # TEST RESULTS — Bink Converter
 
-Updated 27 Desember 2026. Pisahkan **PASS host decode/reconstruction**, **PASS Android build**, **PASS konversi handset**, dan **PASS GTA V in-game**. Satu jenis PASS tidak membuktikan jenis lainnya. Data user di bawah adalah laporan pengujian manual dalam percakapan; tidak dilakukan pengukuran ulang pada perangkat saat penulisan dokumen. Sumber benchmark Full HD asli tidak disimpan di repo ini; exact hash, PTS, durasi/device/GTA build belum diketahui. MB mengikuti tampilan/angka tester; kbps desimal.
+Updated 28 Desember 2026. Pisahkan **PASS host decode/reconstruction**, **PASS Android build**, **PASS konversi handset**, dan **PASS GTA V in-game**. Satu jenis PASS tidak membuktikan jenis lainnya. Data user di bawah adalah laporan pengujian manual dalam percakapan; tidak dilakukan pengukuran ulang pada perangkat saat penulisan dokumen. Sumber benchmark Full HD asli tidak disimpan di repo ini; exact hash, PTS, durasi/device/GTA build belum diketahui. MB mengikuti tampilan/angka tester; kbps desimal.
 
 ## 1. Checkpoint utama Android/GTA (source Full HD yang sama, target 20.000 kbps, 60 fps)
 
@@ -10,12 +10,13 @@ Updated 27 Desember 2026. Pisahkan **PASS host decode/reconstruction**, **PASS A
 | M2.3.7 | [#22](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51960456789) | 78,63 MB | 41.810 kbps | +109,1% | 1:16 | 1 | **FAIL**: shadow/pixel terlambat dirender | tidak dirinci |
 | M2.3.7r | [#29](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51962094180) | 82,22 MB | 43.739 kbps | +118,7% | 4:44 | 1 | **PASS** normal mulus, tanpa cacat visual | tidak dirinci pada laporan recovery |
 | M2.3.8 ON | [#30](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51964615877) | 82,09 MB | 43.672 kbps | +118,4% | 4:56 | 1 | **PASS** normal | **PASS** normal |
-| M2.3.9 ON | [#31](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51967351157) | — | — | — | — | — | **PENDING** | **PENDING** |
+| M2.3.9 ON | [#31](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51967351157) | 82,07 MB | 43.660 kbps | +118,3% | 5:04 | 1 | **PASS** in-game normal menurut tester | tidak dirinci terpisah; stereo aktif pada screenshot |
 
 Semua build yang ditautkan di tabel di atas CI SUCCESS saat dicek 27 Desember 2026. #31 artifact `bink-converter-debug` tersedia saat dicek (debug, bukan signed final).
 
 - M2.3.7 FAIL sekalipun waktu dan size turun. Recovery M2.3.7r restores stable behavior; tetap best-effort target. Tidak ada alasan memakai M2.3.7 sebagai baseline.
-- M2.3.8: Inter blocks 15.061; AC 14.900. Penghematan total 0,13 MB (0,16%), bitrate -67 kbps (0,15%), waktu +12 s dibanding recovery. Penurunan size sangat kecil, bukan pencapaian target. M2.3.9 belum ada konfirmasi dari tester.
+- M2.3.8: Inter blocks 15.061; AC 14.900. Penghematan total 0,13 MB (0,16%), bitrate -67 kbps (0,15%), waktu +12 s dibanding recovery. Penurunan size sangat kecil, bukan pencapaian target. 
+- M2.3.9 test 28 Desember 2026: screenshot menunjukkan Inter 16.961, AC 16.798, Motion residual 2.091 blocks, audio quality 100/stereo aktif, rate limit saturated, retry skipped. Tester: "In game normal". Penghematan relatif M2.3.8 hanya 0,02 MB (~0,024%; bitrate -12 kbps), waktu +8 s; terhadap M2.3.7r 0,15 MB (~0,18%), waktu +20 s. Bukti tidak mendukung menjadikannya default. Audio/sync tidak dirinci terpisah, sumber/hash/device belum diukur ulang. Lanjut profiling tanpa perubahan encoder.
 - Source benchmark ini disebut Full HD input sekitar 14 MB dalam histori. Tiap perbandingan wajib pakai source/setting sama. Jangan menyamakan ukuran input terkompresi MP4 dengan expected output BIK.
 
 ## 2. Pengujian Quality/target mode — M2.3.5.2
@@ -77,7 +78,7 @@ M2.3.9 (commit 37a062b3fb35):
 - [x] Byte-identical stable 720p30 Q50 dan 5000 kbps output, serta M2.3.8 center-only fixture. 
 - [x] FFmpeg decode raw vs encoder reconstruction `cmp` exact pada kedua fixture bergerak 320×240 dan 12-frame 1080p60 noisy (982 inter/982 AC/484 motion). Native host test.
 - [x] Android CI Build #31 SUCCESS (assembleDebug).
-- [ ] GTA test (pending).
+- [x] GTA test 28 Desember: tester melaporkan normal, konfigurasi ON; lihat tabel bagian 1. Audio/sync terpisah belum dirinci.
 
 | Fixture video-only | M2.3.8 bytes | M2.3.9 bytes | Motion blocks M2.3.9 | Kesimpulan |
 |---|---:|---:|---:|---|
@@ -129,4 +130,4 @@ Isi untuk setiap source dan setting; tandai NOT RUN jika belum diuji.
 | Ghosting/frozen pixels/crash/cutoff/audio clipping/dropout | |
 | PASS / FAIL / PENDING; evidence screenshot/log; follow-up | |
 
-Untuk M2.3.9, langsung jalankan protokol resume [ROADMAP.md](ROADMAP.md). Jangan mengunggah aset game/source copyrighted ke repositori. Perluasan QA wajib mencakup test matrix di fase release candidate.
+Tahap berikutnya M2.4.0 profiling; gunakan protokol [ROADMAP.md](ROADMAP.md) untuk regresi. Jangan mengunggah aset game/source copyrighted ke repositori. Perluasan QA wajib mencakup test matrix di fase release candidate.
