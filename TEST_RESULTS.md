@@ -171,8 +171,30 @@ Host regression (video-only, synthetic, bukan source tester):
 | 1920×1080 60 FPS 6 frame noisy, motion 20.000 kbps | 550.800 | 404.640 | 26,54% |
 | 640×360 60 FPS 75 frame noisy, 7.000 kbps (2 GOP) | 1.093.960 | 912.536 | 16,58% |
 
-Host PASS: M2.4.1 OFF byte-identik M2.4.0; ON dan OFF decoded FFmpeg YUV byte-identik terhadap dump native dan terhadap satu sama lain; q/block/quant/nonbundle bit counts sama, legacy estimate exact untuk setiap frame/plane; serial, profiling OFF, 16 tree shapes + 400 type/RLE/motion rows, existing temporal 10.001 dan sampled motion 1.000 PASS. Host validation tidak membuktikan kompatibilitas GTA; Android build/test pending.
+Host PASS: M2.4.1 OFF byte-identik M2.4.0; ON dan OFF decoded FFmpeg YUV byte-identik terhadap dump native dan terhadap satu sama lain; q/block/quant/nonbundle bit counts sama, legacy estimate exact untuk setiap frame/plane; serial, profiling OFF, 16 tree shapes + 400 type/RLE/motion rows, existing temporal 10.001 dan sampled motion 1.000 PASS. Host validation tidak membuktikan kompatibilitas GTA; Android #36 dan CSV PASS; in-game dilaporkan normal, audio/sync terpisah belum dirinci.
 
 Untuk mengisolasi representasi pertama, native rate controller masih mendapat byte feedback legacy yang dihitung persis dari delta bit header/type/motion dan padding 32-bit; output/file size/bitrate report memakai byte aktual. Ini mempertahankan urutan q dan rekonstruksi untuk pass yang sama, tidak menjamin dua konversi Android dengan retry target berbeda identik. Rate estimator kandidat intra/inter dan feedback adaptive memakai compressed rate aktual sengaja ditunda ke tahap terpisah; tidak klaim target 20.000 kbps sudah tercapai.
 
 Tes handset: gunakan MP4 benchmark Full HD 14,9 s yang sama, output 60 FPS, Video bitrate 20000 kbps, Experimental Motion Inter DCT OFF, Experimental Bundle Compression ON, Compression profiling ON, audio Q100 stereo ON. Export BIK dan CSV, test GTA V (visual/audio/sync), kirim screenshot dan CSV. Baseline M2.4.0 82,22 MB, 43.739 kbps, 5:02 (profiling ON), satu pass. Jangan menilai penghematan fixture sintetis sebagai estimasi pasti source tester. Jika ada cacat visual/crash, test ulang bundle OFF dan hentikan promosi.
+
+
+## Benchmark perangkat M2.4.1 — 28 Desember 2026
+
+Android CI [#36](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52241904262) SUCCESS. Tester: "In game normal"; playback/visual dilaporkan PASS, audio/sync tidak dirinci terpisah. Setting sama benchmark M2.4.0: 1920×1080, 60 fps, 894 frame/14,9 s, target 20.000 kbps video, motion residual OFF, bundle compression ON, profile ON, stereo 44,1 kHz Q100 ON. Output 59.016.996 byte (59,02 MB), video 58.261.956 byte (31.282 kbps), +56,4%, 4:50, 1 pass, retry saturation skipped. Dari M2.4.0 total 82.218.440 byte, turun 23.201.444 byte/28,22% total; video turun 28,48%. Waktu turun 12 s (observasi satu run, bukan benchmark timing terkontrol). Audio mux overhead sama 755.040 byte (bukan verifikasi audio bit-identik).
+
+CSV 2.682 baris PASS: jumlah bit kategori = plane bytes ×8, jumlah plane + 4 = frame bytes, legacy plane +4 = legacy frame, semua plane compact <= legacy; histogram block dan quant konsisten. Jumlah video aktual + header/index cocok footer. Estimasi legacy total, termasuk header/index, 81.463.400 byte persis ukuran baseline M2.4.0; 894/894 rate_q=0, 15 keyframe/879 delta. Semua total histogram jenis blok, intra quant 0–15, intra DC/payload bit counts sama dengan profile M2.4.0 sebelumnya; ini konsisten dengan representasi-only, bukan bukti decode bit-identik pada GTA/perangkat.
+
+| Komponen | M2.4.0 bits | M2.4.1 bits | Penghematan | % payload baru |
+|---|---:|---:|---:|---:|
+| Type | 175.698.538 | 50.910.340 | 71,02% | 10,92% |
+| Motion | 167.207.922 | 106.247.401 | 36,46% | 22,80% |
+| Intra payload (AC + quant) | 264.138.854 | 264.138.854 | 0% | 56,68% |
+| Intra DC | 28.943.604 | 28.943.604 | 0% | 6,21% |
+| Patterns | 11.168.216 | 11.168.216 | 0% | 2,40% |
+| Colors | 4.140.487 | 4.140.487 | 0% | 0,89% |
+
+Tree headers 383.696 bit vs 246.744 baseline; tambahan header sudah tercakup. Y 50.365.632 byte vs 65.907.560 (-23,58%); U 4.052.872 vs 7.917.344 (-48,81%); V 3.836.252 vs 7.631.296 (-49,73%). Y kini 86,46% payload. Blok: 22.566.644 SKIP (51,81%), 16.920.495 MOTION (38,85%), 3.759.235 INTRA (8,63%), 219 RAW; q15 692.292 blok intra (18,42%). Keyframe 5,75% payload. Total native video 274,778 s (94,48% dari total 290,840 s); decode video 11,150 s, audio decode 4,191 s, audio mux 0,241 s. CSV mentah tidak diunggah ke repo.
+
+Diagnosis: bundle compact efektif; pertahankan opsi ON untuk benchmark lanjutan, default tetap OFF sampai regression matrix lebih luas. Intra DC+payload kini 62,89% (~36,64 MB) payload, X/Y motion 22,80% (~13,28 MB). Target 20.000 kbps pada 14,9 s = 37,25 MB video; selisih aktual masih 21.011.956 byte (~36,06% video aktual). Jika komponen lain tetap, perlu pengurangan DCT sekitar 57,35%, bukan target yang dijamin. Rate floor q0 pada semua frame, jadi mengubah feedback saja tidak menyelesaikan source ini. Jangan buru-buru memperlonggar error bound atau memakai kembali spatial pressure yang pernah menyebabkan ghosting.
+
+M2.4.2 berikutnya (usulan implementasi terisolasi): evaluasi optimasi intra DCT berbasis actual coefficient payload cost dan sparse AC pruning/refinement, hanya kandidat yang lolos exact integer reconstruction peak/MSE bound yang sudah ada, tanpa memperlonggar toleransi default dan tanpa perubahan audio, FPS, resolusi, motion search, bundle baseline. Opt-in OFF; pertahankan bundle ON saat uji A/B. Uji PSNR/error/cost, drift temporal, host decoder exact terhadap recon output, key/delta dan GTA ghosting; hasil visual tidak dijamin bit-identik seperti bundle karena koefisien bisa berubah. Jika tidak efektif atau cacat, rollback. Rate control feedback aktual lanjutan tetap terpisah; target 20.000 kbps tidak dijanjikan.
