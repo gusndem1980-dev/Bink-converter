@@ -1,4 +1,4 @@
-# KNOWN ISSUES — M2.3.9 preview
+# KNOWN ISSUES — M2.4.0 preview
 
 Updated 28 Desember 2026. **Status:** OPEN = belum diselesaikan; WATCH = sudah dipulihkan/diterima pada cakupan tes tetapi perlu regresi; PENDING = butuh bukti. Severity P0 blocker release/risiko kompatibilitas atau data, P1 penting, P2 peningkatan. Tidak semua keterbatasan memblokir release jika scope dinyatakan jelas.
 
@@ -28,3 +28,7 @@ Updated 28 Desember 2026. **Status:** OPEN = belum diselesaikan; WATCH = sudah d
 - Visual corrupt, ghosting, decoder fail, game crash, audio kontinu/putus/desync, output silently truncated, atau data/media user berisiko hilang → hentikan eksperimen/release.
 - Build hijau saja bukan alasan close BIK-001/016. Artifact preview tidak boleh diberi label Final.
 - Jangan hapus catatan kegagalan; ubah status WATCH/FIXED dengan bukti commit, fixture, build, tester, dan cakupan. Ukuran/waktu target bukan alasan melonggarkan visual acceptance.
+
+## M2.4.0 status
+
+BIK-002/004/005 masih OPEN. Instrumentasi bit aktual, kuantisasi dan timing native/app sudah diimplementasikan, host PASS. Data benchmark Full HD tester, percobaan CSV SAF, overhead profiling pada ARM64 dan regresi GTA masih pending. Tidak ada perubahan algoritme yang diklaim menurunkan bitrate. Profiling default OFF; jangan promosi eksperimen sebelum analisis CSV. Android lifecycle/cancel/low-storage tetap butuh QA.

@@ -46,6 +46,7 @@ Ini adalah rencana penerusan pengembangan, bukan janji bahwa setiap algoritme te
 
 Tujuan: rate control lebih efektif tanpa cacat visual, bukan memaksa angka ukuran dengan menurunkan kualitas secara tidak terkendali. Kendala BIK-002/004.
 
+- [x] M2.4.0 implementasi instrumentasi opt-in + validasi host (bit-identik, CSV reconciled); Android dan data benchmark belum selesai.
 - [ ] M2.4.0 **Profiling baseline** — per-frame size, qmin/qmax, floor/ceiling ratio, keyframe vs delta, distribusi type block/plane/quant, estimated vs actual bits, timing per tahap. Ukur source tester, sample repo yang boleh digunakan dan fixture sintetik. Simpan hasil terstruktur CSV/Markdown, metadata input dan commit.
 - [ ] M2.4.1 **Bit-cost / rate estimator** — perbaiki estimasi actual bundle/vector/DC/AC overhead; bandingkan rate-distortion secara terukur, hindari kandidat yang secara lokal murah tetapi menaikkan ukuran keseluruhan. Uji terhadap center/motion residual existing; buat gate yang jelas, tidak otomatis enable.
 - [ ] M2.4.2 **Optimasi coding yang terisolasi** — teliti distribusi blok yang mendominasi floor (RAW/RUN/INTRA, motion miss, keyframe). Uji peningkatan entropy/bundle, transform/quant selection atau prediksi yang kompatibel BIKi berdasarkan data. Salah satu ide per branch/commit; target visual yang terukur; jangan mengubah error bound/rekonstruksi tanpa regresi. Jika trial tidak memperbaiki, revert/disable dan dokumentasikan.

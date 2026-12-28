@@ -2,6 +2,7 @@
 #include <atomic>
 #pragma once
 #include "bitstream.hpp"
+#include "profile.hpp"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -86,13 +87,18 @@ inline TemporalMatch findResidualMotion(const std::array<uint8_t,64>& block,cons
  return best;
 }
 inline unsigned countbits(unsigned n){unsigned b=0;while(n){++b;n>>=1;}return b;}
-inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pixels* prev=nullptr,Pixels* recon=nullptr){
+inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pixels* prev=nullptr,Pixels* recon=nullptr,PlaneProfile* profile=nullptr){
+ const auto started=profile?ProfileClock::now():ProfileClock::time_point{};
+ const size_t startBits=profile?out.size_bits():0;
+ size_t mark=startBits;
+ auto record=[&](ProfileBits type){if(profile){const auto end=out.size_bits();profile->bits[type]+=end-mark;mark=end;}};
  if(!w||!h||w%8||p.size()!=size_t(w)*h)throw std::invalid_argument("plane dimensions");
  if(recon)*recon=p;
  unsigned bw=w/8, n=countbits(bw+511), c=countbits(bw*64+511);
  const int maxDiff=int(maxError),maxSq=int(64*maxMse);
  // Fixed tree zero: identity nibble codes; 7 bundle trees + 16 color context trees.
  for(int i=0;i<23;i++)out.put(0,4);
+ record(Trees);
  std::vector<Pixels> rowTypes,rowColors,rowPatterns,rowX,rowY,rowRuns,rowFlags;
  std::vector<std::vector<DctLow>> rowDct,rowInter;
  for(unsigned y=0;y<h;y+=8){
@@ -201,28 +207,38 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
   const auto& types=rowTypes[r];unsigned y=unsigned(r)*8;
   out.put(bw,n);bool uniform=std::all_of(types.begin(),types.end(),[&](uint8_t t){return t==types[0];});out.put(uniform,1);if(uniform)out.put(types[0],4);else for(auto t:types)out.put(t,4);
   if(y==0)out.put(0,countbits(w/16+511));
+  record(Types);
   if(!colorDone && r>=colorEnd){
    size_t next=r;while(next<rowColors.size() && rowColors[next].empty())++next;
    if(next==rowColors.size()){out.put(0,c);colorDone=true;}
    else{const auto& colors=rowColors[next];out.put(colors.size(),c);out.put(0,1);for(auto v:colors){out.put(v>>4,4);out.put(v&15,4);}colorEnd=next+1;}
   }
+  record(Colors);
   if(!patternDone && r>=patternEnd){size_t next=r;while(next<rowPatterns.size()&&rowPatterns[next].empty())++next;unsigned bits=countbits(bw*8+511);if(next==rowPatterns.size()){out.put(0,bits);patternDone=true;}else{const auto& ps=rowPatterns[next];out.put(ps.size(),bits);for(auto v:ps){out.put(v&15,4);out.put(v>>4,4);}patternEnd=next+1;}}
+  record(Patterns);
   if(!motionDone && r>=motionEnd){size_t next=r;while(next<rowX.size()&&rowX[next].empty())++next;if(next==rowX.size()){out.put(0,n);out.put(0,n);motionDone=true;}else{vectors(rowX[next]);vectors(rowY[next]);motionEnd=next+1;}}
-  if(!dcDone&&r>=dcEnd){size_t next=r;while(next<rowDct.size()&&rowDct[next].empty())++next;if(next==rowDct.size()){out.put(0,n);dcDone=true;}else{const auto& ds=rowDct[next];out.put(ds.size(),n);out.put(ds[0].dc,11);for(size_t i=1;i<ds.size();i+=8){unsigned bits=0;for(size_t j=i;j<std::min(i+8,ds.size());j++)bits=std::max(bits,countbits(unsigned(std::abs(int(ds[j].dc)-int(ds[j-1].dc)))));out.put(bits,4);if(bits)for(size_t j=i;j<std::min(i+8,ds.size());j++){int delta=int(ds[j].dc)-int(ds[j-1].dc);out.put(std::abs(delta),bits);if(delta)out.put(delta<0,1);}}dcEnd=next+1;}}if(!interDone&&r>=interEnd){size_t next=r;while(next<rowInter.size()&&rowInter[next].empty())++next;if(next==rowInter.size()){out.put(0,n);interDone=true;}else{const auto& ds=rowInter[next];out.put(ds.size(),n);int first=ds[0].dc;out.put(std::abs(first),10);if(first)out.put(first<0,1);for(size_t i=1;i<ds.size();i+=8){unsigned bits=0;for(size_t j=i;j<std::min(i+8,ds.size());j++)bits=std::max(bits,countbits(unsigned(std::abs(ds[j].dc-ds[j-1].dc))));out.put(bits,4);if(bits)for(size_t j=i;j<std::min(i+8,ds.size());j++){int delta=ds[j].dc-ds[j-1].dc;out.put(std::abs(delta),bits);if(delta)out.put(delta<0,1);}}interEnd=next+1;}}
+  record(Motion);
+  if(!dcDone&&r>=dcEnd){size_t next=r;while(next<rowDct.size()&&rowDct[next].empty())++next;if(next==rowDct.size()){out.put(0,n);dcDone=true;}else{const auto& ds=rowDct[next];out.put(ds.size(),n);out.put(ds[0].dc,11);for(size_t i=1;i<ds.size();i+=8){unsigned bits=0;for(size_t j=i;j<std::min(i+8,ds.size());j++)bits=std::max(bits,countbits(unsigned(std::abs(int(ds[j].dc)-int(ds[j-1].dc)))));out.put(bits,4);if(bits)for(size_t j=i;j<std::min(i+8,ds.size());j++){int delta=int(ds[j].dc)-int(ds[j-1].dc);out.put(std::abs(delta),bits);if(delta)out.put(delta<0,1);}}dcEnd=next+1;}}
+  record(IntraDC);
+  if(!interDone&&r>=interEnd){size_t next=r;while(next<rowInter.size()&&rowInter[next].empty())++next;if(next==rowInter.size()){out.put(0,n);interDone=true;}else{const auto& ds=rowInter[next];out.put(ds.size(),n);int first=ds[0].dc;out.put(std::abs(first),10);if(first)out.put(first<0,1);for(size_t i=1;i<ds.size();i+=8){unsigned bits=0;for(size_t j=i;j<std::min(i+8,ds.size());j++)bits=std::max(bits,countbits(unsigned(std::abs(ds[j].dc-ds[j-1].dc))));out.put(bits,4);if(bits)for(size_t j=i;j<std::min(i+8,ds.size());j++){int delta=ds[j].dc-ds[j-1].dc;out.put(std::abs(delta),bits);if(delta)out.put(delta<0,1);}}interEnd=next+1;}}
+  record(InterDC);
   if(!runDone&&r>=runEnd){size_t next=r;while(next<rowRuns.size()&&rowRuns[next].empty())++next;unsigned bits=countbits(bw*48+511);if(next==rowRuns.size()){out.put(0,bits);runDone=true;}else{const auto& rs=rowRuns[next];out.put(rs.size(),bits);out.put(0,1);for(auto v:rs)out.put(v,4);runEnd=next+1;}}
-  size_t ri=0,di=0,ii=0;for(auto t:types)if(t==5){writeLowDct(out,rowDct[r][di++]);}else if(t==7){writeLowDct(out,rowInter[r][ii++]);}else if(t==3){out.put(0,4);unsigned pos=0;while(pos<63){out.put(rowFlags[r][ri],1);pos+=rowRuns[r][ri++]+1;}}
+  record(Runs);
+  size_t ri=0,di=0,ii=0;for(auto t:types){if(profile)++profile->blocks[t];if(t==5){const auto& d=rowDct[r][di++];writeLowDct(out,d);if(profile)++profile->intraQ[d.quant];record(IntraAC);}else if(t==7){const auto& d=rowInter[r][ii++];writeLowDct(out,d);if(profile)++profile->interQ[d.quant];record(InterAC);}else if(t==3){out.put(0,4);unsigned pos=0;while(pos<63){out.put(rowFlags[r][ri],1);pos+=rowRuns[r][ri++]+1;}record(RunFlags);}}
  }
  out.align32();
+ record(Padding);
+ if(profile){profile->bytes=(out.size_bits()-startBits)/8;profile->encodeUs=profileUs(started);}
 }
 // Planes are independently 32-bit aligned. Preserve Y,V,U stream order.
-inline Pixels parallelFrame(const Pixels& y,const Pixels& u,const Pixels& v,unsigned w,unsigned h,const Pixels* py,const Pixels* pu,const Pixels* pv,Pixels* ry,Pixels* ru,Pixels* rv){
- auto work=[&](const Pixels& p,unsigned pw,unsigned ph,const Pixels* prev,Pixels* rec){BitWriter b;plane(b,p,pw,ph,prev,rec);return Pixels(b.bytes());};
- auto fv=std::async(std::launch::async,[&]{return work(v,w/2,h/2,pv,rv);});
- auto fu=std::async(std::launch::async,[&]{return work(u,w/2,h/2,pu,ru);});
- auto yy=work(y,w,h,py,ry);auto vv=fv.get();auto uu=fu.get();
+inline Pixels parallelFrame(const Pixels& y,const Pixels& u,const Pixels& v,unsigned w,unsigned h,const Pixels* py,const Pixels* pu,const Pixels* pv,Pixels* ry,Pixels* ru,Pixels* rv,FrameProfile* profile=nullptr){
+ auto work=[&](const Pixels& p,unsigned pw,unsigned ph,const Pixels* prev,Pixels* rec,PlaneProfile* stats){BitWriter b;plane(b,p,pw,ph,prev,rec,stats);return Pixels(b.bytes());};
+ auto fv=std::async(std::launch::async,[&]{return work(v,w/2,h/2,pv,rv,profile?&profile->planes[2]:nullptr);});
+ auto fu=std::async(std::launch::async,[&]{return work(u,w/2,h/2,pu,ru,profile?&profile->planes[1]:nullptr);});
+ auto yy=work(y,w,h,py,ry,profile?&profile->planes[0]:nullptr);auto vv=fv.get();auto uu=fu.get();
  Pixels out(4,0);for(auto* p:{&yy,&vv,&uu})out.insert(out.end(),p->begin(),p->end());return out;
 }
-inline Pixels frame(const Pixels& y,const Pixels& u,const Pixels& v,unsigned w,unsigned h,Pixels* ry=nullptr,Pixels* ru=nullptr,Pixels* rv=nullptr){if(std::getenv("BINK_PARALLEL_PLANES"))return parallelFrame(y,u,v,w,h,nullptr,nullptr,nullptr,ry,ru,rv);BitWriter b;b.put(0,32);plane(b,y,w,h,nullptr,ry);plane(b,v,w/2,h/2,nullptr,rv);plane(b,u,w/2,h/2,nullptr,ru);return b.bytes();}
+inline Pixels frame(const Pixels& y,const Pixels& u,const Pixels& v,unsigned w,unsigned h,Pixels* ry=nullptr,Pixels* ru=nullptr,Pixels* rv=nullptr,FrameProfile* profile=nullptr){if(std::getenv("BINK_PARALLEL_PLANES"))return parallelFrame(y,u,v,w,h,nullptr,nullptr,nullptr,ry,ru,rv,profile);BitWriter b;b.put(0,32);plane(b,y,w,h,nullptr,ry,profile?&profile->planes[0]:nullptr);plane(b,v,w/2,h/2,nullptr,rv,profile?&profile->planes[2]:nullptr);plane(b,u,w/2,h/2,nullptr,ru,profile?&profile->planes[1]:nullptr);return b.bytes();}
 
-inline Pixels deltaframe(const Pixels& y,const Pixels& u,const Pixels& v,unsigned w,unsigned h,const Pixels& py,const Pixels& pu,const Pixels& pv,Pixels* ry=nullptr,Pixels* ru=nullptr,Pixels* rv=nullptr){if(std::getenv("BINK_PARALLEL_PLANES"))return parallelFrame(y,u,v,w,h,&py,&pu,&pv,ry,ru,rv);BitWriter b;b.put(0,32);plane(b,y,w,h,&py,ry);plane(b,v,w/2,h/2,&pv,rv);plane(b,u,w/2,h/2,&pu,ru);return b.bytes();}
+inline Pixels deltaframe(const Pixels& y,const Pixels& u,const Pixels& v,unsigned w,unsigned h,const Pixels& py,const Pixels& pu,const Pixels& pv,Pixels* ry=nullptr,Pixels* ru=nullptr,Pixels* rv=nullptr,FrameProfile* profile=nullptr){if(std::getenv("BINK_PARALLEL_PLANES"))return parallelFrame(y,u,v,w,h,&py,&pu,&pv,ry,ru,rv,profile);BitWriter b;b.put(0,32);plane(b,y,w,h,&py,ry,profile?&profile->planes[0]:nullptr);plane(b,v,w/2,h/2,&pv,rv,profile?&profile->planes[2]:nullptr);plane(b,u,w/2,h/2,&pu,ru,profile?&profile->planes[1]:nullptr);return b.bytes();}
 

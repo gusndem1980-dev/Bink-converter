@@ -26,6 +26,8 @@ class MainActivity : Activity() {
  private lateinit var convert: Button
  private lateinit var cancel: Button
  private lateinit var export: Button
+ private lateinit var exportProfile: Button
+ private lateinit var profiling: CheckBox
  private lateinit var fps: EditText
  private lateinit var mode: Spinner
  private lateinit var target: EditText
@@ -57,7 +59,7 @@ class MainActivity : Activity() {
     override fun onStartTrackingTouch(b:SeekBar?){}; override fun onStopTrackingTouch(b:SeekBar?){}
    }) }
   }
-  label("Bink Converter — M2.3.9 preview")
+  label("Bink Converter — M2.4.0 preview")
   pick=button("Select MP4") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type="video/mp4"; addCategory(Intent.CATEGORY_OPENABLE) },101) }
   label("Output FPS (1–60)")
   fps=EditText(this).apply { inputType=2; setText("30"); panel.addView(this) }
@@ -67,10 +69,12 @@ class MainActivity : Activity() {
   target=EditText(this).apply { inputType=8194; setText("5000"); panel.addView(this) }
   vq=slider("Video quality",50); aq=slider("Audio quality",100)
   experimentalInter=CheckBox(this).apply { text="Experimental Motion Inter DCT (test)"; isChecked=false; panel.addView(this) }
+  profiling=CheckBox(this).apply { text="Compression profiling (CSV)"; isChecked=false; panel.addView(this) }
    audio=CheckBox(this).apply { text="Include audio (44.1 kHz stereo)"; isChecked=true; panel.addView(this) }
   convert=button("Convert to BIK") { startConversion() }
   cancel=button("Cancel") { cancelled.set(true); if(stage in 2..3) runCatching { NativeBridge.cancel() }; status.text="Cancelling…" }
   export=button("Export BIK") { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply { type="application/octet-stream"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_TITLE,"converted.bik") },102) }
+  exportProfile=button("Export profile CSV") { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply { type="text/csv"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_TITLE,"compression-profile.csv") },103) }
   progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100; panel.addView(this) }
   status=label("Select an MP4 to begin.")
   mode.onItemSelectedListener=object:AdapterView.OnItemSelectedListener {
@@ -83,7 +87,7 @@ class MainActivity : Activity() {
   }
   setContentView(ScrollView(this).apply { addView(panel) }); controls(); handler.post(tick)
  }
- private fun controls(){ pick.isEnabled=!busy; convert.isEnabled=!busy && input!=null; cancel.isEnabled=busy && stage!=4; export.isEnabled=!busy && ready!=null; fps.isEnabled=!busy; mode.isEnabled=!busy; target.isEnabled=!busy && mode.selectedItemPosition in 1..2; target.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; targetLabel.visibility=target.visibility; experimentalInter.visibility=target.visibility; experimentalInter.isEnabled=!busy && mode.selectedItemPosition in 1..2; vq.isEnabled=!busy && mode.selectedItemPosition==0; aq.isEnabled=!busy; audio.isEnabled=!busy }
+ private fun controls(){ pick.isEnabled=!busy; convert.isEnabled=!busy && input!=null; cancel.isEnabled=busy && stage!=4; export.isEnabled=!busy && ready!=null; exportProfile.isEnabled=!busy && ready?.parentFile?.let { File(it,"profile.csv").isFile }==true; profiling.isEnabled=!busy; fps.isEnabled=!busy; mode.isEnabled=!busy; target.isEnabled=!busy && mode.selectedItemPosition in 1..2; target.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; targetLabel.visibility=target.visibility; experimentalInter.visibility=target.visibility; experimentalInter.isEnabled=!busy && mode.selectedItemPosition in 1..2; vq.isEnabled=!busy && mode.selectedItemPosition==0; aq.isEnabled=!busy; audio.isEnabled=!busy }
  private fun checkCancel(){ if(cancelled.get() || Thread.currentThread().isInterrupted) throw CancellationException() }
  private fun update(s:String,p:Int){runOnUiThread { if(!isDestroyed){status.text=s; progress.progress=p} }}
  private fun native(isAudio:Boolean,args:Array<String>){checkCancel(); val rc=NativeBridge.run(isAudio,args); checkCancel(); check(rc==0){"Native encoder failed ($rc)"} }
@@ -98,6 +102,7 @@ class MainActivity : Activity() {
   }
   if(selectedMode==2 && requireNotNull(requested)*1000000>4294967295.0){status.text="Target exceeds the Bink 32-bit file limit";return}
   val q=vq.progress; val a=aq.progress; val withAudio=audio.isChecked
+  val withProfile=profiling.isChecked
   val useInter=selectedMode in 1..2 && experimentalInter.isChecked
   ready?.parentFile?.deleteRecursively(); ready=null; cancelled.set(false); busy=true; stage=1; controls()
   worker.execute {
@@ -111,10 +116,14 @@ class MainActivity : Activity() {
     val rawBytes=w.toLong()*h*3/2*((duration*rate+999999)/1000000+2)
     require(work.usableSpace>rawBytes*2+64L*1024*1024){"Insufficient temporary storage"}
     val yuv=File(work,"video.yuv"); val pcm=File(work,"audio.pcm"); val video=File(work,"video.bik"); val output=File(work,"output.bik")
+    val videoDecodeStarted=android.os.SystemClock.elapsedRealtime()
     update("Decoding video…",5)
     val decoded=VideoDecoder().decode(source,t,yuv,rate){cancelled.get()}
+    val videoDecodeMs=android.os.SystemClock.elapsedRealtime()-videoDecodeStarted
     val track=info.audio?.takeIf { withAudio }
+    val audioDecodeStarted=android.os.SystemClock.elapsedRealtime()
     if(track!=null){update("Decoding audio…",25); AudioDecoder().decode(source,track,decoded,pcm){cancelled.get()}}
+    val audioDecodeMs=if(track!=null)android.os.SystemClock.elapsedRealtime()-audioDecodeStarted else 0L
     val seconds=decoded.frames.toDouble()/rate
     val controlled=selectedMode in 1..2
     val bytesRequested=when(selectedMode){
@@ -136,10 +145,12 @@ class MainActivity : Activity() {
     var retryFailed=false
     var retryLimited=false
     var attempts=0
+    var bestPass=0; var bestNativeVideoMs=0L; var bestNativeAudioMs=0L
     for(pass in 1..(if(controlled) 2 else 1)){
      checkCancel()
      attempts=pass
      val trial=File(work,"trial-$pass.bik")
+     val trialProfile=File(work,"trial-$pass.csv")
      try {
      val option=when(selectedMode){
       1,2 -> if(useInter) "motion-kbps=$currentKbps" else "kbps=$currentKbps"
@@ -147,18 +158,24 @@ class MainActivity : Activity() {
       else -> "q=${q.coerceAtMost(99)}"
      }
      stage=2; update(if(controlled)"Encoding Bink video — pass $pass/2 ($currentKbps kbps)…" else "Encoding Bink video…",35)
-     native(false,arrayOf("encode",yuv.path,video.path,decoded.width.toString(),decoded.height.toString(),rate.toString(),"1","60",option))
+     val videoArgs=arrayOf("encode",yuv.path,video.path,decoded.width.toString(),decoded.height.toString(),rate.toString(),"1","60",option)
+     val nativeVideoStarted=android.os.SystemClock.elapsedRealtime()
+     native(false,if(withProfile)videoArgs+trialProfile.path else videoArgs)
+     val nativeVideoMs=android.os.SystemClock.elapsedRealtime()-nativeVideoStarted
+     if(withProfile)check(trialProfile.isFile && trialProfile.length()>0){"Profile not written"}
      val videoBytes=video.length()
      val rateFlags=if(controlled)NativeBridge.rateFlags() else 0
       val trialInterBlocks=if(useInter)NativeBridge.interBlocks() else 0L
       val trialInterAC=if(useInter)NativeBridge.interAcBlocks() else 0L
       val trialInterMotion=if(useInter)NativeBridge.interMotionBlocks() else 0L
      if(!controlled)yuv.delete()
+     val nativeAudioStarted=android.os.SystemClock.elapsedRealtime()
      if(track!=null){
       stage=3;update(if(controlled)"Encoding Bink audio — pass $pass…" else "Encoding Bink audio…",85)
       native(true,arrayOf(video.path,pcm.path,trial.path,"44100","2",a.toString()))
       check(video.delete()){"Cannot clean temporary video"}
      } else check(video.renameTo(trial)){"Cannot finalize video"}
+     val nativeAudioMs=if(track!=null)android.os.SystemClock.elapsedRealtime()-nativeAudioStarted else 0L
      checkCancel(); check(trial.length()>44)
      val actual=if(selectedMode==1)videoBytes else trial.length()
      val error=if(controlled)kotlin.math.abs(actual/bytesRequested-1) else 0.0
@@ -166,6 +183,7 @@ class MainActivity : Activity() {
      if(error<bestError){
       java.nio.file.Files.move(trial.toPath(),output.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
       bestVideoBytes=videoBytes; bestError=error
+      bestPass=pass; bestNativeVideoMs=nativeVideoMs; bestNativeAudioMs=nativeAudioMs
        bestInterBlocks=trialInterBlocks; bestInterAC=trialInterAC; bestInterMotion=trialInterMotion
      } else check(trial.delete()){"Cannot clean trial"}
      if(!controlled || error<=0.08 || pass==2)break
@@ -190,7 +208,14 @@ class MainActivity : Activity() {
      }
     }
     yuv.delete();pcm.delete()
-    checkCancel(); check(output.length()>44); result=output
+    checkCancel(); check(output.length()>44)
+    if(withProfile){
+     val report=File(work,"trial-$bestPass.csv")
+     report.appendText("\n# selected_pass=$bestPass\n# attempted_passes=$attempts\n# video_decode_ms=$videoDecodeMs\n# audio_decode_ms=$audioDecodeMs\n# selected_native_video_ms=$bestNativeVideoMs\n# selected_audio_mux_ms=$bestNativeAudioMs\n# total_elapsed_ms=${android.os.SystemClock.elapsedRealtime()-startedAt}\n# video_bytes=$bestVideoBytes\n# output_bytes=${output.length()}\n# encoding_mode=$selectedMode\n# requested_target=${if(controlled)requested else 0}\n# motion_inter=$useInter\n# audio_quality=$a\n# audio_present=${track!=null}\n")
+     check(report.renameTo(File(work,"profile.csv"))){"Cannot finalize profile"}
+     for(i in 1..attempts){File(work,"trial-$i.csv").delete();File(work,"trial-$i.csv.partial").delete()}
+    }
+    checkCancel(); result=output
     val videoKbps=bestVideoBytes*8.0/seconds/1000
     val totalMB=output.length()/1000000.0
     val details=String.format(java.util.Locale.US,"%.2f MB | Video %.0f kbps | %d fps",totalMB,videoKbps,rate)
@@ -208,7 +233,7 @@ class MainActivity : Activity() {
     val elapsed=(android.os.SystemClock.elapsedRealtime()-startedAt)/1000
     val timing=String.format(java.util.Locale.US,"\nTime: %d:%02d | Passes: %d",elapsed/60,elapsed%60,attempts)
     val interInfo=if(useInter) "\nInter DCT (test): $bestInterBlocks blocks | AC: $bestInterAC\nMotion residual: $bestInterMotion blocks" else ""
-    "Conversion complete: $details$targetInfo$warning$timing$interInfo\nExport BIK to save."
+    "Conversion complete: $details$targetInfo$warning$timing$interInfo\nExport BIK to save.${if(withProfile)"\nExport profile CSV to inspect compression." else ""}"
    } catch(e:CancellationException){"Conversion cancelled"} catch(e:Exception){"Conversion failed: ${e.message}"} catch(e:LinkageError){"Native library unavailable: ${e.message}"}
    finally { if(result==null)dir?.deleteRecursively() }
    val completed=result
@@ -218,7 +243,7 @@ class MainActivity : Activity() {
  override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
   super.onActivityResult(requestCode,resultCode,data); if(resultCode!=RESULT_OK)return; val uri=data?.data?:return
   if(requestCode==101){input=uri;status.text="MP4 selected. Set quality and FPS.";controls()}
-  if(requestCode==102){val file=ready?:return;busy=true;stage=4;controls();worker.execute {
+  if(requestCode==102 || requestCode==103){val bik=ready?:return;val file=if(requestCode==103)File(bik.parentFile,"profile.csv") else bik;if(!file.isFile)return;busy=true;stage=4;controls();worker.execute {
    val message=runCatching { requireNotNull(contentResolver.openOutputStream(uri,"wt")).use { out->file.inputStream().use { it.copyTo(out) } }; "Export complete" }.getOrElse { "Export failed; destination may be incomplete: ${it.message}" }
    runOnUiThread {if(!isDestroyed){busy=false;stage=0;status.text=message;controls()}}
   }}

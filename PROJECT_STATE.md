@@ -13,9 +13,9 @@ Membangun converter MP4 → BIK (BIKi/Bink 1) native untuk Android, dengan audio
 
 | Item | Nilai / status |
 |---|---|
-| Versi judul UI | M2.3.9 preview |
-| Commit engine aplikasi | [37a062b3fb35befed8ee6c0999b5376c70b5ce35c9b04e6a9ce456bd7a27430c](https://github.com/gusndem1980-dev/Bink-converter/commit/37a062b3fb35befed8ee6c0999b5376c70b5ce35c9b04e6a9ce456bd7a27430c) |
-| Android CI | [Build #31](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51967351157): SUCCESS, artifact `bink-converter-debug` tersedia saat checkpoint. Artifact dapat kedaluwarsa, rebuild jika diperlukan. |
+| Versi judul UI | M2.4.0 preview (increment diagnostik; lihat HEAD dan Android Actions terkini) |
+| Commit engine aplikasi sebelum profiling | [37a062b3fb35befed8ee6c0999b5376c70b5ce35c9b04e6a9ce456bd7a27430c](https://github.com/gusndem1980-dev/Bink-converter/commit/37a062b3fb35befed8ee6c0999b5376c70b5ce35c9b04e6a9ce456bd7a27430c) |
+| Android CI baseline | [Build #31](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/51967351157): SUCCESS, artifact `bink-converter-debug` tersedia saat checkpoint. Artifact dapat kedaluwarsa, rebuild jika diperlukan. |
 | Package | `com.gusndem.binkconverter` |
 | Gradle versionCode/versionName | 4 / 0.4-conversion-preview; label milestone UI berbeda dari versi APK |
 | Platform | API 26 minimum, compile/target SDK 35, ARM64; APK debug |
@@ -24,7 +24,7 @@ Membangun converter MP4 → BIK (BIKi/Bink 1) native untuk Android, dengan audio
 | Eksperimen terbaru | M2.3.9, Motion-Compensated Inter DCT, mode opt-in. Native tests PASS, Android CI PASS, tester melaporkan "In game normal" pada 28 Desember. 82,07 MB, 43.660 kbps (+118,3%), 5:04, satu pass. Manfaat ukuran marginal; tetap opt-in. |
 | Target paling sulit | 1920×1080, 60 fps, target video 20.000 kbps; hasil stabil aktual 43.739 kbps. Belum tercapai. |
 
-Commit dokumentasi handoff dapat menjadi HEAD terbaru setelah checkpoint engine di atas; ini tidak berarti engine berubah. Gunakan commit/hash serta build yang sesuai ketika membandingkan hasil.
+Commit profiling mengubah instrumentasi, bukan keputusan encoding. Gunakan commit/hash serta build yang sesuai ketika membandingkan hasil; lihat GitHub Actions untuk CI terbaru.
 
 ## Yang sudah berfungsi
 
@@ -47,7 +47,15 @@ Commit dokumentasi handoff dapat menjadi HEAD terbaru setelah checkpoint engine 
 6. Lolos CI atau FFmpeg bukan berarti lolos GTA V. Stabilitas hanya dinyatakan untuk kombinasi yang sudah diuji.
 7. Jangan menyertakan executable RAD Tools, aset game, materi media tanpa hak distribusi, keystore atau token di release. Tinjau lisensi sumber/format sebelum publikasi.
 
-## Tahap berikutnya — M2.4.0 Compression Profiling
+## Tahap aktif — M2.4.0 Compression Profiling
+
+M2.4.0 preview (28 Desember 2026) — Compression Profiling opt-in, default OFF. Tidak ada perubahan pilihan blok, kuantisasi, rate controller, audio, FPS, resolusi, atau default stable. CSV dari pass yang dipertahankan: tiga baris per frame (Y/U/V), key/delta, effective rate q (−1 bila bukan rate control), maxQuant/error/MSE, ukuran frame/plane, histogram tipe blok 0–9 dan quant 0–15 intra/inter, serta bit aktual per bundle (tree, type, color, pattern, motion, DC intra/inter, run, payload DCT intra/inter termasuk quant, run flags, alignment). Frame overhead 4 byte dan header/index kontainer bukan bagian plane. Color bundle mencakup banyak jenis blok; RAW type 9 menyumbang 512 bit per blok pada color payload, bukan total per-blok termasuk bundle overhead. Timing native frame/plane dalam µs; plane paralel sehingga waktu plane tidak dijumlahkan sebagai wall time. Footer komentar # mencatat elapsed Android, decoding video/audio, selected native video/audio-mux, selected/attempted pass, output bytes dan setting; tidak berisi path/nama sumber. CSV diekspor terpisah melalui SAF. Profiling menambah overhead yang perlu diukur.
+
+Host PASS dengan g++ C++17; fixture sintetik 320×240 30 fps 18 frame: Q50, Q100 native lossless, stable 5000 kbps, motion 5000 kbps; baseline M2.3.9, M2.4.0 OFF dan ON byte-identik semua. Fixture noisy 1920×1080 60 fps 6 frame: stable dan motion 20.000 kbps ON byte-identik M2.3.9; FFmpeg decode byte-identik dengan dump rekonstruksi native. CSV validator PASS seluruh fixture dan serial Q50: jumlah bit bidang = plane bytes × 8, jumlah plane + 4 = frame bytes menurut index BIKi, jumlah blok dan histogram quant konsisten. Path collision rejected. Existing temporal tests PASS (10.001 temporal, 1.000 sampled score, moving/DC/AC/edge gates). Android CI, export CSV, performa Android dan GTA M2.4.0 masih PENDING.
+
+Tes perangkat: APK M2.4.0 preview, MP4 Full HD benchmark yang sama, output 60 fps, Video bitrate 20000 kbps, Experimental Motion Inter DCT OFF, Compression profiling ON, audio Q100 dan stereo ON. Konversi, export BIK dan profil CSV, uji GTA (visual/audio/sync), kirim CSV dan screenshot status. Baseline pembanding stable M2.3.7r 82,22 MB/43.739 kbps/4:44. Belum ada klaim target 20.000 tercapai. Analisis profile nyata sebelum M2.4.1; jangan mengaktifkan pressure spatial lama yang menyebabkan ghosting.
+
+### Alasan dan riwayat keputusan
 
 1. Baca [ROADMAP.md](ROADMAP.md), [KNOWN_ISSUES.md](KNOWN_ISSUES.md), [ARCHITECTURE.md](ARCHITECTURE.md), [TEST_RESULTS.md](TEST_RESULTS.md) dan [CHANGELOG.md](CHANGELOG.md).
 2. Uji M2.3.9 ON Build #31 telah dilaporkan normal di GTA. Screenshot menunjukkan FPS 60, video bitrate 20000 kbps, audio quality 100, stereo aktif dan motion eksperimen aktif; 82,07 MB, 43.660 kbps, +118,3%, 5:04, 1 pass, Inter 16.961, AC 16.798, Motion 2.091. Audio/sync tidak dilaporkan terpisah; konfirmasi saat regression berikut.

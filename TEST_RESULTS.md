@@ -130,4 +130,10 @@ Isi untuk setiap source dan setting; tandai NOT RUN jika belum diuji.
 | Ghosting/frozen pixels/crash/cutoff/audio clipping/dropout | |
 | PASS / FAIL / PENDING; evidence screenshot/log; follow-up | |
 
-Tahap berikutnya M2.4.0 profiling; gunakan protokol [ROADMAP.md](ROADMAP.md) untuk regresi. Jangan mengunggah aset game/source copyrighted ke repositori. Perluasan QA wajib mencakup test matrix di fase release candidate.
+Tahap aktif M2.4.0 profiling; gunakan protokol [ROADMAP.md](ROADMAP.md) untuk regresi. Jangan mengunggah aset game/source copyrighted ke repositori. Perluasan QA wajib mencakup test matrix di fase release candidate.
+
+## M2.4.0 Compression Profiling — host validation (28 Desember 2026)
+
+Host PASS dengan g++ C++17; fixture sintetik 320×240 30 fps 18 frame: Q50, Q100 native lossless, stable 5000 kbps, motion 5000 kbps; baseline M2.3.9, M2.4.0 OFF dan ON byte-identik semua. Fixture noisy 1920×1080 60 fps 6 frame: stable dan motion 20.000 kbps ON byte-identik M2.3.9; FFmpeg decode byte-identik dengan dump rekonstruksi native. CSV validator PASS seluruh fixture dan serial Q50: jumlah bit bidang = plane bytes × 8, jumlah plane + 4 = frame bytes menurut index BIKi, jumlah blok dan histogram quant konsisten. Path collision rejected. Existing temporal tests PASS (10.001 temporal, 1.000 sampled score, moving/DC/AC/edge gates). Android CI, export CSV, performa Android dan GTA M2.4.0 masih PENDING.
+
+Tes perangkat: APK M2.4.0 preview, MP4 Full HD benchmark yang sama, output 60 fps, Video bitrate 20000 kbps, Experimental Motion Inter DCT OFF, Compression profiling ON, audio Q100 dan stereo ON. Konversi, export BIK dan profil CSV, uji GTA (visual/audio/sync), kirim CSV dan screenshot status. Baseline pembanding stable M2.3.7r 82,22 MB/43.739 kbps/4:44. Belum ada klaim target 20.000 tercapai. Analisis profile nyata sebelum M2.4.1; jangan mengaktifkan pressure spatial lama yang menyebabkan ghosting.

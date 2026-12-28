@@ -1,6 +1,6 @@
 # ARCHITECTURE — Bink Converter
 
-Checkpoint M2.3.9 preview (27 Desember 2026). Dokumen ini menjelaskan **implementasi yang ada**, bukan desain ideal. Perubahan rencana ada di [ROADMAP.md](ROADMAP.md).
+Checkpoint M2.4.0 preview (28 Desember 2026). Dokumen ini menjelaskan **implementasi yang ada**, bukan desain ideal. Perubahan rencana ada di [ROADMAP.md](ROADMAP.md).
 
 ## 1. Sistem dan alur utama
 
@@ -108,3 +108,9 @@ Audio mux native memakai PCM16LE 44.100 Hz, 1/2 channel native; Android selalu 2
 - Host test independent: `g++ -O2 -std=c++17 -pthread app/src/main/cpp/video/test_temporal.cpp -o /tmp/bink-test-temporal && /tmp/bink-test-temporal`. Untuk test CLI Android source di host, buat wrapper sementara yang mendefinisikan `bink_checkpoint(unsigned,unsigned)` noop dan `main()` memanggil `bink_video_main(argc,argv)`; lihat [TEST_RESULTS.md](TEST_RESULTS.md). Baseline desktop: `cd baseline && sh build.sh` jika dependencies lengkap.
 - FFmpeg hanya sebagai pembanding interoperabilitas host: `BINK_RECON_DUMP=... ` lalu decode BIK ke raw YUV420P dan `cmp`. Game test terpisah, referensi [TEST_RESULTS.md](TEST_RESULTS.md).
 - Sumber format/reconstruction constants berlisensi LGPL dalam subdirektori video/audio. Audit copyright dan pemenuhan lisensi wajib sebelum binary publik. Jangan menganggap akses format berarti izin mendistribusikan software/aset pihak ketiga.
+
+## Compression profiling (M2.4.0)
+
+M2.4.0 preview (28 Desember 2026) — Compression Profiling opt-in, default OFF. Tidak ada perubahan pilihan blok, kuantisasi, rate controller, audio, FPS, resolusi, atau default stable. CSV dari pass yang dipertahankan: tiga baris per frame (Y/U/V), key/delta, effective rate q (−1 bila bukan rate control), maxQuant/error/MSE, ukuran frame/plane, histogram tipe blok 0–9 dan quant 0–15 intra/inter, serta bit aktual per bundle (tree, type, color, pattern, motion, DC intra/inter, run, payload DCT intra/inter termasuk quant, run flags, alignment). Frame overhead 4 byte dan header/index kontainer bukan bagian plane. Color bundle mencakup banyak jenis blok; RAW type 9 menyumbang 512 bit per blok pada color payload, bukan total per-blok termasuk bundle overhead. Timing native frame/plane dalam µs; plane paralel sehingga waktu plane tidak dijumlahkan sebagai wall time. Footer komentar # mencatat elapsed Android, decoding video/audio, selected native video/audio-mux, selected/attempted pass, output bytes dan setting; tidak berisi path/nama sumber. CSV diekspor terpisah melalui SAF. Profiling menambah overhead yang perlu diukur.
+
+`video/profile.hpp` menyimpan statistik lokal per plane; worker Y/U/V menulis slot terpisah. `blocks.hpp` mengambil delta `BitWriter.size_bits()` tepat pada kategori emit, tanpa mengubah bit writer atau keputusan blok; `main.cpp` menulis CSV secara streaming, dengan `.partial` dan publish setelah sukses. App mengekspor CSV pass terpilih; percobaan yang ditolak dibersihkan. Report terdiri dari header CSV, data rows, footer komentar `#`; parser dapat mengabaikan baris kosong/komentar. Native CLI opsi terakhir adalah path CSV baru setelah explicit mode. `tests/check_profile.py` memvalidasi byte/frame/index dan histogram atas BIK video-only.
