@@ -6,6 +6,8 @@ object NativeBridge {
  external fun progress(): Int
  // Bit flags: 1 compression floor saturated, 2 quality ceiling saturated.
  external fun rateFlags(): Int
+ // Completed pass: frame counts, payload bytes at bounds, flags and q range.
+ external fun rateStats(): LongArray
  external fun interBlocks(): Long
  external fun interAcBlocks(): Long
  external fun interMotionBlocks(): Long

@@ -33,6 +33,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Test rate diagnostics policy
+        run: |
+          mkdir -p /tmp/bink-rate-tests
+          javac -d /tmp/bink-rate-tests app/src/main/java/com/gusndem/binkconverter/RateDiagnostics.java tests/RateDiagnosticsTest.java
+          java -cp /tmp/bink-rate-tests com.gusndem.binkconverter.RateDiagnosticsTest
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:

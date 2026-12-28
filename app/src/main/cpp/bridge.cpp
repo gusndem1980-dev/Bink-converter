@@ -11,6 +11,7 @@
 #include "control.hpp"
 int bink_video_main(int,char**);
 int bink_video_rate_flags();
+void bink_video_rate_stats(uint64_t*);
 uint64_t bink_video_inter_blocks();
 uint64_t bink_video_inter_ac_blocks();
 uint64_t bink_video_inter_motion_blocks();
@@ -38,3 +39,8 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_gusndem_binkconverter_NativeBridge_i
 extern "C" JNIEXPORT jlong JNICALL Java_com_gusndem_binkconverter_NativeBridge_interAcBlocks(JNIEnv*,jobject){return static_cast<jlong>(bink_video_inter_ac_blocks());}
 
 extern "C" JNIEXPORT jlong JNICALL Java_com_gusndem_binkconverter_NativeBridge_interMotionBlocks(JNIEnv*,jobject){return static_cast<jlong>(bink_video_inter_motion_blocks());}
+
+extern "C" JNIEXPORT jlongArray JNICALL Java_com_gusndem_binkconverter_NativeBridge_rateStats(JNIEnv* e,jobject){
+ uint64_t native[9]{};bink_video_rate_stats(native);jlong values[9];for(unsigned i=0;i<9;++i)values[i]=static_cast<jlong>(native[i]);
+ auto result=e->NewLongArray(9);if(result)e->SetLongArrayRegion(result,0,9,values);return result;
+}

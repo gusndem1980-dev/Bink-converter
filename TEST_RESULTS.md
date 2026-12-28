@@ -239,4 +239,21 @@ Tes perangkat M2.4.2 selesai (lihat benchmark berikut).
 
 CSV internal checks verified: 3 planes for each consecutive frame, bit sums exactly equal plane bytes, plane sums +4 = frame bytes, padded block counts and intra/inter quant histograms, AC refinement counter constraints. File overhead 3.624 bytes on both video-only files; mux incremental bytes 755.040 both. No output BIK provided for independent header/frame-index or decoded pixel verification in this handset run. User screenshot and CSV match (decimal MB; 31.206 kbps); source/device details as in same benchmark, not controlled timing study. CI / handset / in-game PASS as separate gates; visual/audio/sync details and multi-source tests pending.
 
-**Berikutnya (usulan M2.4.3, belum diimplementasikan):** rate-control feasibility/floor diagnostics. Mengingat seluruh frame rate_q=0, tambah pelaporan minimum terukur untuk jalur/preset yang dipilih, bedakan target video dan total mux, pertahankan stop retry ketika saturasi, rekomendasikan alternatif eksplisit (misalnya 30 fps atau resolusi lebih rendah jika kelak tersedia) tanpa otomatis mengubah FPS/resolusi/quality bounds. Target 20.000 kbps pada source ini berarti ~37,25 MB video, ~35,9% lebih kecil dari 58,12 MB aktual; feedback/rate estimator sendiri tidak dapat menjamin selisih tersebut. Optimasi coding lanjutan hanya setelah profil dan regresi; pertimbangkan memisahkan exact IDCT gate (performa) dari AC pruning (penghematan marginal), uji A/B terisolasi sebelum keputusan default.
+**Rencana awal M2.4.3 (sebelum implementasi):** rate-control feasibility/floor diagnostics. Mengingat seluruh frame rate_q=0, tambah pelaporan minimum terukur untuk jalur/preset yang dipilih, bedakan target video dan total mux, pertahankan stop retry ketika saturasi, rekomendasikan alternatif eksplisit (misalnya 30 fps atau resolusi lebih rendah jika kelak tersedia) tanpa otomatis mengubah FPS/resolusi/quality bounds. Target 20.000 kbps pada source ini berarti ~37,25 MB video, ~35,9% lebih kecil dari 58,12 MB aktual; feedback/rate estimator sendiri tidak dapat menjamin selisih tersebut. Optimasi coding lanjutan hanya setelah profil dan regresi; pertimbangkan memisahkan exact IDCT gate (performa) dari AC pruning (penghematan marginal), uji A/B terisolasi sebelum keputusan default.
+
+
+## M2.4.3 — Rate-control diagnostics
+
+### Host verification — 28 Desember 2026
+
+75-frame 640×360 60fps synthetic video, Bundle ON + Intra Refinement ON, Motion OFF, one native pass; actual-size feedback OFF vs ON:
+
+| Target kbps | Legacy feedback kbps (dev.) | Actual feedback kbps (dev.) | PSNR OFF→ON (dB, aggregate YUV) |
+|---:|---:|---:|---:|
+| 4.500 | 3.366,4 (−25,19%) | 4.516,17 (+0,36%) | 38,374→40,272 |
+| 7.000 | 5.924,71 (−15,36%) | 6.998,43 (−0,02%) | 42,040→42,311 |
+| 10.000 | 8.440,65 (−15,59%) | 9.840,41 (−1,60%) | 41,956→42,467 |
+
+Output grows to better match feasible target and changes quant trajectory; no claim guaranteed quality/size improvement. Saturated HD 6f 20.000 target both 32.221,1 kbps (6/6 q0), byte-identical OFF/ON; saturated 18f 5.000 both 1.349,55 kbps (18/18 q99), byte-identical. Native OFF BIK byte-identical M2.4.2 for 18f/6f/75f fixtures and plain quality 50/100, plain rate and bundle-motion. ON FFmpeg exact vs native recon for all 10 A/B outputs plus 18f motion experimental ON; CSV index/plane/bit/block/quant and native rate counts/flags exact PASS; profiling OFF output unchanged. Snapshot/flag reset across multiple native invocations + invalid actual prefix combinations PASS. JVM retry-policy/snapshot validation tests PASS (host Java 21 compiler module; CI runs Java17). Android SDK/NDK unavailable locally; Android build, device test and GTA are pending.
+
+**Tes perangkat M2.4.3:** Pertama, MP4 Full HD benchmark 14,9 s yang sama, output 60 fps, target 20.000 kbps, Bundle ON, Intra AC Refinement ON, Actual-size Rate Feedback ON, Motion Inter OFF, CSV ON, Q100 audio stereo ON. Expected rate floor q0, satu pass jika saturasi, no visual/audio regression; tidak menjanjikan 20.000. Pembanding M2.4.2: 58,88 MB / 31.206 kbps / 3:13. Kirim screenshot + CSV; uji GTA visual, audio, sync. Berikutnya uji target lebih memungkinkan (misalnya 40.000 kbps untuk source sama) OFF/ON aktual feedback; bandingkan deviation, pass count, time dan in-game. Untuk mode total MB, uji target dengan overhead audio dan pastikan label sesuai (bukan hard cap). Jangan promosikan default sebelum evidence.
