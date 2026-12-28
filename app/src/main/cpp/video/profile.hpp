@@ -11,7 +11,8 @@ inline uint64_t profileUs(ProfileClock::time_point start){
 enum ProfileBits { Trees, Types, Colors, Patterns, Motion, IntraDC, InterDC, Runs, IntraAC, InterAC, RunFlags, Padding, BitKinds };
 inline constexpr std::array<const char*,BitKinds> profileNames={"tree_bits","type_bits","color_bits","pattern_bits","motion_bits","intra_dc_bits","inter_dc_bits","run_bits","intra_payload_bits","inter_payload_bits","run_flag_bits","padding_bits"};
 struct PlaneProfile {
- uint64_t bytes=0, encodeUs=0;
+ uint64_t bytes=0, encodeUs=0, legacyBytes=0;
+ unsigned typeTree=0,xTree=0,yTree=0;
  std::array<uint64_t,10> blocks{};
  std::array<uint64_t,16> intraQ{}, interQ{};
  std::array<uint64_t,BitKinds> bits{};
@@ -26,7 +27,7 @@ inline void profileHeader(std::ostream& o){
  for(unsigned i=0;i<10;i++)o<<",block_"<<i;
  for(unsigned i=0;i<16;i++)o<<",intra_q"<<i;
  for(unsigned i=0;i<16;i++)o<<",inter_q"<<i;
- o<<'\n';
+ o<<",legacy_frame_bytes,legacy_plane_bytes,type_tree,x_tree,y_tree\n";
 }
 inline void profileRows(std::ostream& o,const FrameProfile& f,uint32_t frame,bool key,uint32_t w,uint32_t h,uint32_t num,uint32_t den,double target,int rateQ,unsigned maxQ,double error,double mse,uint64_t bytes,uint64_t us){
  for(unsigned i=0;i<3;i++){
@@ -36,6 +37,6 @@ inline void profileRows(std::ostream& o,const FrameProfile& f,uint32_t frame,boo
   for(auto n:p.blocks)o<<','<<n;
   for(auto n:p.intraQ)o<<','<<n;
   for(auto n:p.interQ)o<<','<<n;
-  o<<'\n';
+  o<<','<<(4+f.planes[0].legacyBytes+f.planes[1].legacyBytes+f.planes[2].legacyBytes)<<','<<p.legacyBytes<<','<<p.typeTree<<','<<p.xTree<<','<<p.yTree<<'\n';
  }
 }

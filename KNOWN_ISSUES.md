@@ -1,4 +1,4 @@
-# KNOWN ISSUES — M2.4.0 preview
+# KNOWN ISSUES — M2.4.1 preview
 
 Updated 28 Desember 2026. **Status:** OPEN = belum diselesaikan; WATCH = sudah dipulihkan/diterima pada cakupan tes tetapi perlu regresi; PENDING = butuh bukti. Severity P0 blocker release/risiko kompatibilitas atau data, P1 penting, P2 peningkatan. Tidak semua keterbatasan memblokir release jika scope dinyatakan jelas.
 
@@ -37,3 +37,7 @@ BIK-002/004/005 masih OPEN. Instrumentasi bit aktual, kuantisasi dan timing nati
 M2.4.0 Android CI #34 SUCCESS; handset 1080p60 benchmark (894 frame, 14,9 s) 82,22 MB / 43.739 kbps / +118,7% / 5:02 / satu pass. Tester "In game lancar", audio/sync tidak dirinci terpisah. Export CSV PASS, terverifikasi 2.682 row dan ukuran video 81.463.400 byte. Rate q 0 pada semua frame; type+motion 52,62% payload, intra DC+payload 44,97%, native video 290,147 dari 302,373 s. Diagnosis dan rincian [TEST_RESULTS.md](TEST_RESULTS.md).
 
 BIK-002/004/005 tetap OPEN; M2.4.1 berikutnya: bit-cost / rate estimator dan eksperimen isolated compact type/motion bundle yang lossless secara representasi (default OFF; decoder reconstruction exact), tanpa mengubah audio, motion search, quality limits, resolusi atau FPS. Prioritas berdasarkan hasil CSV nyata, bukan mengejar inter residual marginal. Target tetap belum tercapai; metadata saja tidak cukup untuk menjamin 20.000 kbps.
+
+## M2.4.1 status
+
+BIK-002/004/005 tetap OPEN. Host compact bundle syntax valid dengan FFmpeg exact decode dan penghematan 6,42–26,54% pada fixture sintetis; belum diuji di GTA. Preset dan rate feedback legacy dipertahankan; rate estimate aktual, target/hard-cap, performa Android dan QA on-device belum diselesaikan. Tes handset: gunakan MP4 benchmark Full HD 14,9 s yang sama, output 60 FPS, Video bitrate 20000 kbps, Experimental Motion Inter DCT OFF, Experimental Bundle Compression ON, Compression profiling ON, audio Q100 stereo ON. Export BIK dan CSV, test GTA V (visual/audio/sync), kirim screenshot dan CSV. Baseline M2.4.0 82,22 MB, 43.739 kbps, 5:02 (profiling ON), satu pass. Jangan menilai penghematan fixture sintetis sebagai estimasi pasti source tester. Jika ada cacat visual/crash, test ulang bundle OFF dan hentikan promosi.

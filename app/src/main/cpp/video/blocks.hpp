@@ -3,12 +3,14 @@
 #pragma once
 #include "bitstream.hpp"
 #include "profile.hpp"
+#include "bundle.hpp"
 #include <algorithm>
 #include <array>
 #include <cstring>
 #include "inter.hpp"
 #include "motion_simd.hpp"
 inline bool qualityMode=true;
+inline bool compactBundles=false;
 inline bool temporalMode=false;
 inline std::atomic<uint64_t> temporalBlocks=0;
 using Pixels=std::vector<uint8_t>;
@@ -96,9 +98,7 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
  if(recon)*recon=p;
  unsigned bw=w/8, n=countbits(bw+511), c=countbits(bw*64+511);
  const int maxDiff=int(maxError),maxSq=int(64*maxMse);
- // Fixed tree zero: identity nibble codes; 7 bundle trees + 16 color context trees.
- for(int i=0;i<23;i++)out.put(0,4);
- record(Trees);
+ // Bundle headers are emitted after block collection; block selection is unchanged.
  std::vector<Pixels> rowTypes,rowColors,rowPatterns,rowX,rowY,rowRuns,rowFlags;
  std::vector<std::vector<DctLow>> rowDct,rowInter;
  for(unsigned y=0;y<h;y+=8){
@@ -199,13 +199,36 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
 
   rowInter.push_back(std::move(inter));rowDct.push_back(std::move(dc));rowTypes.push_back(std::move(types));rowColors.push_back(std::move(colors));rowPatterns.push_back(std::move(patterns));rowX.push_back(std::move(mx));rowY.push_back(std::move(my));rowRuns.push_back(std::move(runs));rowFlags.push_back(std::move(flags));
  }
+ // Choose entropy syntax only after all block and vector decisions are final.
+ bundle::TypePlan typePlan; auto xPlan=bundle::identity(),yPlan=bundle::identity();
+ if(compactBundles){typePlan=bundle::planTypes(rowTypes);xPlan=bundle::planMotion(rowX);yPlan=bundle::planMotion(rowY);}
+ const auto treeStart=out.size_bits();
+ for(unsigned i=0;i<23;++i){
+  if(i==0)typePlan.plan.header(out);
+  else if(i==20)xPlan.header(out);
+  else if(i==21)yPlan.header(out);
+  else out.put(0,4);
+ }
+ int64_t savedBits=92-int64_t(out.size_bits()-treeStart);
+ record(Trees);
  size_t dcEnd=0,interEnd=0;bool dcDone=false,interDone=false;
  size_t colorEnd=0;bool colorDone=false; size_t patternEnd=0;bool patternDone=false;
  size_t runEnd=0;bool runDone=false; size_t motionEnd=0;bool motionDone=false;
- auto vectors=[&](const Pixels& vs){out.put(vs.size(),n);out.put(0,1);for(auto v:vs){int z=int(int8_t(v));out.put(unsigned(z<0?-z:z),4);if(z)out.put(z<0,1);}};
+ auto vectors=[&](const Pixels& vs,const bundle::Plan& plan){
+  const auto start=out.size_bits();
+  bundle::writeMotion(out,vs,n,plan,compactBundles);
+  if(compactBundles)savedBits+=int64_t(n+1+4*vs.size()+bundle::signCount(vs))-int64_t(out.size_bits()-start);
+ };
  for(size_t r=0;r<rowTypes.size();++r){
   const auto& types=rowTypes[r];unsigned y=unsigned(r)*8;
-  out.put(bw,n);bool uniform=std::all_of(types.begin(),types.end(),[&](uint8_t t){return t==types[0];});out.put(uniform,1);if(uniform)out.put(types[0],4);else for(auto t:types)out.put(t,4);
+  out.put(bw,n);
+  const auto typeStart=out.size_bits();
+  if(compactBundles){
+   bundle::writeTypes(out,types,typePlan.tokens[r],typePlan.plan,true);
+   savedBits+=int64_t(1+(bundle::uniform(types)?4:4*types.size()))-int64_t(out.size_bits()-typeStart);
+  }else{
+   const bool uniform=bundle::uniform(types);out.put(uniform,1);if(uniform)out.put(types[0],4);else for(auto t:types)out.put(t,4);
+  }
   if(y==0)out.put(0,countbits(w/16+511));
   record(Types);
   if(!colorDone && r>=colorEnd){
@@ -216,7 +239,7 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
   record(Colors);
   if(!patternDone && r>=patternEnd){size_t next=r;while(next<rowPatterns.size()&&rowPatterns[next].empty())++next;unsigned bits=countbits(bw*8+511);if(next==rowPatterns.size()){out.put(0,bits);patternDone=true;}else{const auto& ps=rowPatterns[next];out.put(ps.size(),bits);for(auto v:ps){out.put(v&15,4);out.put(v>>4,4);}patternEnd=next+1;}}
   record(Patterns);
-  if(!motionDone && r>=motionEnd){size_t next=r;while(next<rowX.size()&&rowX[next].empty())++next;if(next==rowX.size()){out.put(0,n);out.put(0,n);motionDone=true;}else{vectors(rowX[next]);vectors(rowY[next]);motionEnd=next+1;}}
+  if(!motionDone && r>=motionEnd){size_t next=r;while(next<rowX.size()&&rowX[next].empty())++next;if(next==rowX.size()){out.put(0,n);out.put(0,n);motionDone=true;}else{vectors(rowX[next],xPlan);vectors(rowY[next],yPlan);motionEnd=next+1;}}
   record(Motion);
   if(!dcDone&&r>=dcEnd){size_t next=r;while(next<rowDct.size()&&rowDct[next].empty())++next;if(next==rowDct.size()){out.put(0,n);dcDone=true;}else{const auto& ds=rowDct[next];out.put(ds.size(),n);out.put(ds[0].dc,11);for(size_t i=1;i<ds.size();i+=8){unsigned bits=0;for(size_t j=i;j<std::min(i+8,ds.size());j++)bits=std::max(bits,countbits(unsigned(std::abs(int(ds[j].dc)-int(ds[j-1].dc)))));out.put(bits,4);if(bits)for(size_t j=i;j<std::min(i+8,ds.size());j++){int delta=int(ds[j].dc)-int(ds[j-1].dc);out.put(std::abs(delta),bits);if(delta)out.put(delta<0,1);}}dcEnd=next+1;}}
   record(IntraDC);
@@ -226,9 +249,18 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
   record(Runs);
   size_t ri=0,di=0,ii=0;for(auto t:types){if(profile)++profile->blocks[t];if(t==5){const auto& d=rowDct[r][di++];writeLowDct(out,d);if(profile)++profile->intraQ[d.quant];record(IntraAC);}else if(t==7){const auto& d=rowInter[r][ii++];writeLowDct(out,d);if(profile)++profile->interQ[d.quant];record(InterAC);}else if(t==3){out.put(0,4);unsigned pos=0;while(pos<63){out.put(rowFlags[r][ri],1);pos+=rowRuns[r][ri++]+1;}record(RunFlags);}}
  }
+ // Compute what this same plane would have occupied with legacy syntax,
+ // including its original alignment. Keep the rate-controller feedback
+ // isolated from the representation experiment.
+ const int64_t oldBits=compactBundles?int64_t(out.size_bits()-startBits)+savedBits:0;
  out.align32();
  record(Padding);
- if(profile){profile->bytes=(out.size_bits()-startBits)/8;profile->encodeUs=profileUs(started);}
+ if(profile){
+  profile->bytes=(out.size_bits()-startBits)/8;
+  profile->legacyBytes=compactBundles?uint64_t((oldBits+31)/32*4):profile->bytes;
+  profile->typeTree=typePlan.plan.tree;profile->xTree=xPlan.tree;profile->yTree=yPlan.tree;
+  profile->encodeUs=profileUs(started);
+ }
 }
 // Planes are independently 32-bit aligned. Preserve Y,V,U stream order.
 inline Pixels parallelFrame(const Pixels& y,const Pixels& u,const Pixels& v,unsigned w,unsigned h,const Pixels* py,const Pixels* pu,const Pixels* pv,Pixels* ry,Pixels* ru,Pixels* rv,FrameProfile* profile=nullptr){

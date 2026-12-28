@@ -157,3 +157,22 @@ Validasi CSV: 2.682 row Y/U/V, tiap frame tiga plane unik, jumlah bit kategori s
 Total 43.555.680 blok: 51,81% SKIP (22.566.644), 38,85% MOTION (16.920.495), 8,63% INTRA (3.759.235), sisanya FILL/PATTERN/RUN/RAW; hanya 219 RAW (~0,017% payload). Y 65.907.560 byte (80,91%), U 7.917.344 (9,72%), V 7.631.296 (9,37%). Quant intra index 15 dipakai 692.292 blok (18,42% intra); rate_q=0 bukan berarti semua blok quant=15. Waktu decode video 10,602 s, decode audio 0,903 s, native video 290,147 s (~95,96% total), audio mux 0,261 s, total 302,373 s.
 
 Diagnosis: type dan motion menyumbang 52,62% payload (~42,86 MB); engine saat ini fixed tree zero, row types uniform shortcut atau nibble 4 bit/block, vectors nonuniform selalu magnitude nibble 4 bit plus sign bila nonzero. Fokus M2.4.1 pada bit-cost/rate estimator + compact bundle entropy/constant-vector coding yang valid BIKi, opt-in dan reconstruction-identical. Jangan mengubah pilihan blok, motion search, kuantisasi, resolusi, fps, audio atau default pada eksperimen representasi pertama. Verifikasi decoder exact, bit accounting, GTA regression, dan ukur baseline vs eksperimen. Target 20.000 kbps berarti 37,25 MB video; diperlukan pengurangan 44,21 MB (~54,3%). Bahkan jika seluruh 42,86 MB type/motion dihapus (tidak mungkin), sisa masih ~38,60 MB; jadi metadata coding saja tidak dijamin mencapai target. Evaluasi DCT/rate secara terpisah jika perlu. Tidak ada janji target/hard-cap.
+
+## M2.4.1 — host bundle compression tests (28 Desember 2026)
+
+Host regression (video-only, synthetic, bukan source tester): 
+| Fixture / mode | Legacy byte | Compact byte | Penghematan |
+|---|---:|---:|---:|
+| 320×240 30 FPS 18 frame Q50 | 73.976 | 62.104 | 16,05% |
+| 320×240 30 FPS 18 frame 5.000 kbps | 113.280 | 101.744 | 10,18% |
+| 320×240 30 FPS 18 frame motion 5.000 kbps | 110.900 | 99.296 | 10,46% |
+| 320×240 30 FPS 18 frame Q100 native | 153.968 | 144.088 | 6,42% |
+| 1920×1080 60 FPS 6 frame noisy, 20.000 kbps stable | 550.900 | 404.728 | 26,53% |
+| 1920×1080 60 FPS 6 frame noisy, motion 20.000 kbps | 550.800 | 404.640 | 26,54% |
+| 640×360 60 FPS 75 frame noisy, 7.000 kbps (2 GOP) | 1.093.960 | 912.536 | 16,58% |
+
+Host PASS: M2.4.1 OFF byte-identik M2.4.0; ON dan OFF decoded FFmpeg YUV byte-identik terhadap dump native dan terhadap satu sama lain; q/block/quant/nonbundle bit counts sama, legacy estimate exact untuk setiap frame/plane; serial, profiling OFF, 16 tree shapes + 400 type/RLE/motion rows, existing temporal 10.001 dan sampled motion 1.000 PASS. Host validation tidak membuktikan kompatibilitas GTA; Android build/test pending.
+
+Untuk mengisolasi representasi pertama, native rate controller masih mendapat byte feedback legacy yang dihitung persis dari delta bit header/type/motion dan padding 32-bit; output/file size/bitrate report memakai byte aktual. Ini mempertahankan urutan q dan rekonstruksi untuk pass yang sama, tidak menjamin dua konversi Android dengan retry target berbeda identik. Rate estimator kandidat intra/inter dan feedback adaptive memakai compressed rate aktual sengaja ditunda ke tahap terpisah; tidak klaim target 20.000 kbps sudah tercapai.
+
+Tes handset: gunakan MP4 benchmark Full HD 14,9 s yang sama, output 60 FPS, Video bitrate 20000 kbps, Experimental Motion Inter DCT OFF, Experimental Bundle Compression ON, Compression profiling ON, audio Q100 stereo ON. Export BIK dan CSV, test GTA V (visual/audio/sync), kirim screenshot dan CSV. Baseline M2.4.0 82,22 MB, 43.739 kbps, 5:02 (profiling ON), satu pass. Jangan menilai penghematan fixture sintetis sebagai estimasi pasti source tester. Jika ada cacat visual/crash, test ulang bundle OFF dan hentikan promosi.
