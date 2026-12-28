@@ -212,6 +212,31 @@ M2.4.1 Bundle ON vs M2.4.2 Bundle ON + Intra AC Refinement ON, host synthetic YU
 
 Q50 62.104→61.048 byte, motion 5k 99.296→98.764, Q100 unchanged 144.088 bytes. Max absolute pixel error small 7→7, HD 35→35, long 26→23. Intra-pruned blocks small 578, HD 912, long 29.604. Original pruning-only trial (float candidate gate) long +1,46% and HD −0,16%; not selected. Single host timing HD 2,912→2,078 s, long 1,798→1,722 s; indicative only, not a controlled benchmark or Android prediction.
 
-M2.4.2 OFF verified byte-identical to M2.4.1 on plain, bundle, 18f quality/bitrate/motion, HD and 75f multi-keyframe fixtures. ON profile CSV bit accounting/frame index/histograms/refinement counter checks PASS; profiling OFF file identical. Host unit test 1.121 exact candidates, 304 bounded refinements each fast/legacy forward path; bundle 16 trees/400 rows, 10.001 temporal comparisons, motion-score 1.000 all PASS. Android CI and in-game for M2.4.2 **pending**. Target bitrate still best effort. Actual handset A/B needed, and do not promote if size/time benefit insignificant or visual regresses.
+M2.4.2 OFF verified byte-identical to M2.4.1 on plain, bundle, 18f quality/bitrate/motion, HD and 75f multi-keyframe fixtures. ON profile CSV bit accounting/frame index/histograms/refinement counter checks PASS; profiling OFF file identical. Host unit test 1.121 exact candidates, 304 bounded refinements each fast/legacy forward path; bundle 16 trees/400 rows, 10.001 temporal comparisons, motion-score 1.000 all PASS. Android CI and in-game M2.4.2 subsequently passed on the user's benchmark (see below). Target bitrate still best effort. Actual handset A/B needed, and do not promote if size/time benefit insignificant or visual regresses.
 
-**Tes perangkat berikutnya (M2.4.2):** source MP4 Full HD yang sama, output 60 fps, Video bitrate 20000 kbps, Experimental Motion Inter DCT OFF, Experimental Bundle Compression ON, Experimental Intra AC Refinement ON, Compression profiling ON, audio Q100 / stereo ON. Export BIK dan profile CSV; kirim screenshot hasil dan CSV, uji GTA visual (terutama ghosting, piksel tertinggal, detail, kelancaran), audio/stereo dan sync. Pembanding M2.4.1: 59,02 MB / 31.282 kbps / 4:50 (1 pass, in-game normal).
+Tes perangkat M2.4.2 selesai (lihat benchmark berikut).
+
+
+## Benchmark perangkat M2.4.2 — 28 Desember 2026
+
+**Benchmark M2.4.2 (28 Desember 2026):** [Android CI #38](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52246096198) SUCCESS; konversi handset PASS, CSV internal checks PASS, GTA V dilaporkan lancar (audio/stereo/sync terpisah belum dirinci). Full HD 60 fps, 894 frames (14,9 s), 20.000 kbps, Bundle ON, Intra AC Refinement ON, Motion Inter OFF, CSV ON, audio stereo Q100. Output 58,88 MB (58.876.396 byte), aktual 31.206 kbps (+56,0%), 3:13 (193.507 ms), 1 pass. M2.4.1 59,02 MB/31.282 kbps/4:50 (290.840 ms): total size −0,24%, video bytes −0,24%, waktu −33,47%, native video 274.778→180.768 ms (−34,21%). Seluruh 894 frame rate_q=0; target masih saturasi. Intra DC+AC 62,82% payload; 243.213/3.789.558 blok Intra (6,42%) dipruning, 348.027 AC terhapus, penghematan payload lokal 1.692.559 bit (≈211,6 kB), bukan delta file. **Tidak menjadikan eksperimen default**: satu benchmark perangkat, host 75f sebelumnya +1,45% ukuran; perlu A/B lintas source, visual/audio/sync dan device sebelum promosi.
+
+| Metrik (CSV/footer) | M2.4.1 | M2.4.2 |
+|---|---:|---:|
+| Frames / keyframes / plane rows | 894 / 15 / 2682 | 894 / 15 / 2682 |
+| Video-only bytes | 58.261.956 | 58.121.356 |
+| Output total bytes | 59.016.996 | 58.876.396 |
+| Total elapsed (ms) | 290.840 | 193.507 |
+| Native video (ms) | 274.778 | 180.768 |
+| Video decode (ms) | 11.150 | 10.646 |
+| Audio decode (ms) | 4.191 | 1.350 |
+| Audio mux (ms) | 241 | 227 |
+| Intra DC bits | 28.943.604 | 29.045.314 |
+| Intra AC payload bits | 264.138.854 | 263.027.702 |
+| Type bits | 50.910.340 | 50.986.703 |
+| Motion bits | 106.247.401 | 106.119.220 |
+| Rate q floor frames | 894 | 894 |
+
+CSV internal checks verified: 3 planes for each consecutive frame, bit sums exactly equal plane bytes, plane sums +4 = frame bytes, padded block counts and intra/inter quant histograms, AC refinement counter constraints. File overhead 3.624 bytes on both video-only files; mux incremental bytes 755.040 both. No output BIK provided for independent header/frame-index or decoded pixel verification in this handset run. User screenshot and CSV match (decimal MB; 31.206 kbps); source/device details as in same benchmark, not controlled timing study. CI / handset / in-game PASS as separate gates; visual/audio/sync details and multi-source tests pending.
+
+**Berikutnya (usulan M2.4.3, belum diimplementasikan):** rate-control feasibility/floor diagnostics. Mengingat seluruh frame rate_q=0, tambah pelaporan minimum terukur untuk jalur/preset yang dipilih, bedakan target video dan total mux, pertahankan stop retry ketika saturasi, rekomendasikan alternatif eksplisit (misalnya 30 fps atau resolusi lebih rendah jika kelak tersedia) tanpa otomatis mengubah FPS/resolusi/quality bounds. Target 20.000 kbps pada source ini berarti ~37,25 MB video, ~35,9% lebih kecil dari 58,12 MB aktual; feedback/rate estimator sendiri tidak dapat menjamin selisih tersebut. Optimasi coding lanjutan hanya setelah profil dan regresi; pertimbangkan memisahkan exact IDCT gate (performa) dari AC pruning (penghematan marginal), uji A/B terisolasi sebelum keputusan default.
