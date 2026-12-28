@@ -130,10 +130,30 @@ Isi untuk setiap source dan setting; tandai NOT RUN jika belum diuji.
 | Ghosting/frozen pixels/crash/cutoff/audio clipping/dropout | |
 | PASS / FAIL / PENDING; evidence screenshot/log; follow-up | |
 
-Tahap aktif M2.4.0 profiling; gunakan protokol [ROADMAP.md](ROADMAP.md) untuk regresi. Jangan mengunggah aset game/source copyrighted ke repositori. Perluasan QA wajib mencakup test matrix di fase release candidate.
+Tahap M2.4.0 profiling selesai pada benchmark utama; gunakan protokol [ROADMAP.md](ROADMAP.md) untuk regresi. Jangan mengunggah aset game/source copyrighted ke repositori. Perluasan QA wajib mencakup test matrix di fase release candidate.
 
 ## M2.4.0 Compression Profiling — host validation (28 Desember 2026)
 
-Host PASS dengan g++ C++17; fixture sintetik 320×240 30 fps 18 frame: Q50, Q100 native lossless, stable 5000 kbps, motion 5000 kbps; baseline M2.3.9, M2.4.0 OFF dan ON byte-identik semua. Fixture noisy 1920×1080 60 fps 6 frame: stable dan motion 20.000 kbps ON byte-identik M2.3.9; FFmpeg decode byte-identik dengan dump rekonstruksi native. CSV validator PASS seluruh fixture dan serial Q50: jumlah bit bidang = plane bytes × 8, jumlah plane + 4 = frame bytes menurut index BIKi, jumlah blok dan histogram quant konsisten. Path collision rejected. Existing temporal tests PASS (10.001 temporal, 1.000 sampled score, moving/DC/AC/edge gates). Android CI, export CSV, performa Android dan GTA M2.4.0 masih PENDING.
+Host PASS dengan g++ C++17; fixture sintetik 320×240 30 fps 18 frame: Q50, Q100 native lossless, stable 5000 kbps, motion 5000 kbps; baseline M2.3.9, M2.4.0 OFF dan ON byte-identik semua. Fixture noisy 1920×1080 60 fps 6 frame: stable dan motion 20.000 kbps ON byte-identik M2.3.9; FFmpeg decode byte-identik dengan dump rekonstruksi native. CSV validator PASS seluruh fixture dan serial Q50: jumlah bit bidang = plane bytes × 8, jumlah plane + 4 = frame bytes menurut index BIKi, jumlah blok dan histogram quant konsisten. Path collision rejected. Existing temporal tests PASS (10.001 temporal, 1.000 sampled score, moving/DC/AC/edge gates). Android CI dan export CSV telah PASS; laporan in-game normal; audio/sync terpisah dan overhead ARM64 terkontrol belum diverifikasi.
 
 Tes perangkat: APK M2.4.0 preview, MP4 Full HD benchmark yang sama, output 60 fps, Video bitrate 20000 kbps, Experimental Motion Inter DCT OFF, Compression profiling ON, audio Q100 dan stereo ON. Konversi, export BIK dan profil CSV, uji GTA (visual/audio/sync), kirim CSV dan screenshot status. Baseline pembanding stable M2.3.7r 82,22 MB/43.739 kbps/4:44. Belum ada klaim target 20.000 tercapai. Analisis profile nyata sebelum M2.4.1; jangan mengaktifkan pressure spatial lama yang menyebabkan ghosting.
+
+
+## Benchmark perangkat M2.4.0 — 28 Desember 2026
+
+Android CI [#34](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52238489733) SUCCESS. Tester: "In game lancar" (visual/playback PASS; audio/sync tidak dirinci terpisah). Screenshot dan CSV: 1920×1080, 60/1 fps, 894 frame/14,9 s, target video 20.000 kbps, motion experimental OFF, profiling ON, audio Q100 stereo ON; 82.218.440 byte total (82,22 MB), 81.463.400 byte video (43.739 kbps), +118,7%, pass 1, retry saturation skipped, 5:02. Identik dalam ukuran/bitrate dengan recovery M2.3.7r; identitas biner pada perangkat belum diperiksa. Selisih waktu +18 s dibanding 4:44 sebelumnya bukan pengukuran overhead profiling terkontrol.
+
+Validasi CSV: 2.682 row Y/U/V, tiap frame tiga plane unik, jumlah bit kategori sama dengan ukuran plane × 8; jumlah plane + 4 byte sama dengan frame; histogram block dan quant konsisten; total frame + header/index = 81.463.400 byte, sesuai footer. 894/894 rate_q=0, maxQuant=15, max_error=35, max_mse=196. 15 keyframe, 879 delta; keyframe hanya 4,44% dari payload bytes. CSV mentah tidak dimasukkan ke repo; simpan ringkasan teragregasi.
+
+| Komponen bit aktual | Byte (desimal) | % payload plane |
+|---|---:|---:|
+| Intra payload (AC + quant) | 33.017.356,75 ekuivalen | 40,53% |
+| Block type bundle | 21.962.317,25 ekuivalen | 26,96% |
+| Motion vectors bundle | 20.900.990,25 ekuivalen | 25,66% |
+| Intra DC | 3.617.950,50 ekuivalen | 4,44% |
+| Pattern | 1.396.027 | 1,71% |
+| Color | 517.560,875 ekuivalen | 0,64% |
+
+Total 43.555.680 blok: 51,81% SKIP (22.566.644), 38,85% MOTION (16.920.495), 8,63% INTRA (3.759.235), sisanya FILL/PATTERN/RUN/RAW; hanya 219 RAW (~0,017% payload). Y 65.907.560 byte (80,91%), U 7.917.344 (9,72%), V 7.631.296 (9,37%). Quant intra index 15 dipakai 692.292 blok (18,42% intra); rate_q=0 bukan berarti semua blok quant=15. Waktu decode video 10,602 s, decode audio 0,903 s, native video 290,147 s (~95,96% total), audio mux 0,261 s, total 302,373 s.
+
+Diagnosis: type dan motion menyumbang 52,62% payload (~42,86 MB); engine saat ini fixed tree zero, row types uniform shortcut atau nibble 4 bit/block, vectors nonuniform selalu magnitude nibble 4 bit plus sign bila nonzero. Fokus M2.4.1 pada bit-cost/rate estimator + compact bundle entropy/constant-vector coding yang valid BIKi, opt-in dan reconstruction-identical. Jangan mengubah pilihan blok, motion search, kuantisasi, resolusi, fps, audio atau default pada eksperimen representasi pertama. Verifikasi decoder exact, bit accounting, GTA regression, dan ukur baseline vs eksperimen. Target 20.000 kbps berarti 37,25 MB video; diperlukan pengurangan 44,21 MB (~54,3%). Bahkan jika seluruh 42,86 MB type/motion dihapus (tidak mungkin), sisa masih ~38,60 MB; jadi metadata coding saja tidak dijamin mencapai target. Evaluasi DCT/rate secara terpisah jika perlu. Tidak ada janji target/hard-cap.

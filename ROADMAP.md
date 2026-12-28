@@ -46,9 +46,9 @@ Ini adalah rencana penerusan pengembangan, bukan janji bahwa setiap algoritme te
 
 Tujuan: rate control lebih efektif tanpa cacat visual, bukan memaksa angka ukuran dengan menurunkan kualitas secara tidak terkendali. Kendala BIK-002/004.
 
-- [x] M2.4.0 implementasi instrumentasi opt-in + validasi host (bit-identik, CSV reconciled); Android dan data benchmark belum selesai.
-- [ ] M2.4.0 **Profiling baseline** — per-frame size, qmin/qmax, floor/ceiling ratio, keyframe vs delta, distribusi type block/plane/quant, estimated vs actual bits, timing per tahap. Ukur source tester, sample repo yang boleh digunakan dan fixture sintetik. Simpan hasil terstruktur CSV/Markdown, metadata input dan commit.
-- [ ] M2.4.1 **Bit-cost / rate estimator** — perbaiki estimasi actual bundle/vector/DC/AC overhead; bandingkan rate-distortion secara terukur, hindari kandidat yang secara lokal murah tetapi menaikkan ukuran keseluruhan. Uji terhadap center/motion residual existing; buat gate yang jelas, tidak otomatis enable.
+- [x] M2.4.0 implementasi instrumentasi opt-in + validasi host (bit-identik, CSV reconciled); Android CI, CSV dan benchmark perangkat telah selesai.
+- [x] M2.4.0 **Profiling baseline (benchmark utama; perlu perluasan source/device untuk QA)** — per-frame size, qmin/qmax, floor/ceiling ratio, keyframe vs delta, distribusi type block/plane/quant, estimated vs actual bits, timing per tahap. Ukur source tester, sample repo yang boleh digunakan dan fixture sintetik. Simpan hasil terstruktur CSV/Markdown, metadata input dan commit.
+- [ ] M2.4.1 **Bit-cost / rate estimator + compact type/motion bundles** — perbaiki estimasi actual bundle/vector/DC/AC overhead; bandingkan rate-distortion secara terukur, hindari kandidat yang secara lokal murah tetapi menaikkan ukuran keseluruhan. Uji terhadap center/motion residual existing; buat gate yang jelas, tidak otomatis enable.
 - [ ] M2.4.2 **Optimasi coding yang terisolasi** — teliti distribusi blok yang mendominasi floor (RAW/RUN/INTRA, motion miss, keyframe). Uji peningkatan entropy/bundle, transform/quant selection atau prediksi yang kompatibel BIKi berdasarkan data. Salah satu ide per branch/commit; target visual yang terukur; jangan mengubah error bound/rekonstruksi tanpa regresi. Jika trial tidak memperbaiki, revert/disable dan dokumentasikan.
 - [ ] M2.4.3 **Rate control dan target practicality** — perbaiki feedback/prediksi target, scene/keyframe-aware allocation jika aman, akurasi file size termasuk audio; pengukuran floor, adaptive retry yang terukur. Hard target size (opsional): jika diminta, refuse oversized output atau sarankan setting eksplisit; jangan memasang hard cap palsu. Pertahankan 8% tolerance sebagai baseline, jika diubah catat dan uji.
 - [ ] M2.4.4 **Profil/preset yang realistis** — evaluasi 30 vs 60, 720p vs 1080p, kualitas vs target. 20.000 kbps pada 1080p60 adalah target eksperimen, bukan requirement mutlak semua source. Tambah pilihan rescale/FPS hanya bila disetujui, tampilkan dimensi/out fps sebelum encode. Jangan silently downgrade.
@@ -104,6 +104,12 @@ Acceptance: bitstream decode/recon cocok, input yang telah lolos tetap lulus GTA
 
 - [ ] Evaluasi integrasi modul Bink Converter dengan GTA5 Tools, bukan syarat release standalone kecuali diminta. Pisahkan UI/orchestration dari engine API, namespace/shared native libs/cache, signing, error/cancel dan action navigation. Pertahankan converter standalone untuk A/B dan rollback.
 - [ ] Gabungkan hanya dengan persetujuan pemilik setelah integrasi regression (RPF/OIV/YTD/audio/dll tidak terdampak). Hindari menggandakan engine atau menarik binary closed-source pihak ketiga. Uji semua fitur app induk sebelum release baru.
+
+## Keputusan berdasarkan CSV M2.4.0
+
+M2.4.0 Android CI #34 SUCCESS; handset 1080p60 benchmark (894 frame, 14,9 s) 82,22 MB / 43.739 kbps / +118,7% / 5:02 / satu pass. Tester "In game lancar", audio/sync tidak dirinci terpisah. Export CSV PASS, terverifikasi 2.682 row dan ukuran video 81.463.400 byte. Rate q 0 pada semua frame; type+motion 52,62% payload, intra DC+payload 44,97%, native video 290,147 dari 302,373 s. Diagnosis dan rincian [TEST_RESULTS.md](TEST_RESULTS.md).
+
+M2.4.1 berikutnya: bit-cost / rate estimator dan eksperimen isolated compact type/motion bundle yang lossless secara representasi (default OFF; decoder reconstruction exact), tanpa mengubah audio, motion search, quality limits, resolusi atau FPS. Prioritas berdasarkan hasil CSV nyata, bukan mengejar inter residual marginal. Target tetap belum tercapai; metadata saja tidak cukup untuk menjamin 20.000 kbps.
 
 ## Aturan kerja tiap milestone
 
