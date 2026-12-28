@@ -7,7 +7,8 @@
 
 // Optional refinement of an already-selected INTRA-only block. Keep DC and
 // quantizer unchanged. Never accept a candidate based on a floating IDCT.
-inline bool intraRefineMode=false;
+inline bool intraRefineMode=false; // combined exact candidate gate + AC pruning
+inline bool intraExactOnlyMode=false; // same gate, no coefficient pruning
 struct IntraRefinement {unsigned removed=0,saved=0;};
 struct IntraError {int peak=0;int64_t sq=0;bool range=true;};
 inline IntraError intraError(const DctLow& d,const std::array<uint8_t,64>& src,std::array<int,64>* pixels=nullptr){

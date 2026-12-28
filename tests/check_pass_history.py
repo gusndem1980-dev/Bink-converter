@@ -14,6 +14,12 @@ def check(path):
             key, value = line[2:].split("=", 1)
             assert key not in foot, key
             foot[key] = value
+    if "intra_exact_only" in foot:
+        assert foot["intra_exact_only"] in ("true", "false")
+        assert foot["intra_refine"] in ("true", "false")
+        assert not (foot["intra_exact_only"] == "true" and foot["intra_refine"] == "true")
+        if foot["intra_refine"] != "true":
+            assert all(int(r[k]) == 0 for r in rows for k in ("intra_pruned_blocks", "intra_removed_ac", "intra_saved_bit_count"))
     num = lambda k: int(foot[k])
     attempts, limit, selected = (num(k) for k in ("attempted_passes", "max_passes", "selected_pass"))
     mode = num("encoding_mode")

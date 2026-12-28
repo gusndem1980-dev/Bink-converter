@@ -140,7 +140,7 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
       std::array<unsigned,65> cost{},len{};std::array<bool,65> repeat{};cost[64]=0;cost[63]=8;
       for(int i=62;i>=0;--i){cost[i]=10000;bool eq=true;for(unsigned k=1;k<=16&&i+k<=64;++k){eq=eq&&scan[i+k-1]==scan[i];unsigned v=5+8*(eq?1:k)+cost[i+k];if(v<cost[i]){cost[i]=v;len[i]=k;repeat[i]=eq;}}}
       // Compare AC against actual available intra/run/raw alternatives.
-      DctLow candidate{}; const bool intraOK=dctMode && lowDct(block,candidate,intraRefineMode?exactIntraCandidate:nullptr);
+      DctLow candidate{}; const bool intraOK=dctMode && lowDct(block,candidate,(intraRefineMode||intraExactOnlyMode)?exactIntraCandidate:nullptr);
       if(interPreviewMode && checkedTemporal){
        std::array<uint8_t,64> ref{},r{};DctLow d{};
        for(unsigned j=0;j<8;j++)std::memcpy(ref.data()+j*8,prev->data()+size_t(y+j)*w+x,8);

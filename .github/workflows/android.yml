@@ -43,6 +43,12 @@ jobs:
           mkdir -p /tmp/bink-display-tests
           javac -d /tmp/bink-display-tests app/src/main/java/com/gusndem/binkconverter/ConversionDisplay.java tests/ConversionDisplayTest.java
           java -cp /tmp/bink-display-tests com.gusndem.binkconverter.ConversionDisplayTest
+      - name: Test isolated intra modes
+        run: |
+          mkdir -p /tmp/bink-intra-tests
+          g++ -std=c++17 -O2 -pthread app/src/main/cpp/video/main.cpp tests/test_intra_modes.cpp -o /tmp/bink-intra-tests/run
+          /tmp/bink-intra-tests/run /tmp/bink-intra-tests/outputs
+          python3 tests/check_intra_modes.py /tmp/bink-intra-tests/outputs
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
