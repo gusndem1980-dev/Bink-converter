@@ -20,6 +20,8 @@ class MainActivity : Activity() {
  private var busy = false
  private var input: Uri? = null
  private var ready: File? = null
+ private val display = ConversionDisplay()
+ private lateinit var resultSummary: TextView
  private lateinit var status: TextView
  private lateinit var pick: Button
  private lateinit var convert: Button
@@ -62,7 +64,7 @@ class MainActivity : Activity() {
     override fun onStartTrackingTouch(b:SeekBar?){}; override fun onStopTrackingTouch(b:SeekBar?){}
    }) }
   }
-  label("Bink Converter — M2.4.3r preview")
+  label("Bink Converter — M2.4.4 preview")
   pick=button("Select MP4") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type="video/mp4"; addCategory(Intent.CATEGORY_OPENABLE) },101) }
   label("Output FPS (1–60)")
   fps=EditText(this).apply { inputType=2; setText("30"); panel.addView(this) }
@@ -79,11 +81,13 @@ class MainActivity : Activity() {
   profiling=CheckBox(this).apply { text="Compression profiling (CSV)"; isChecked=false; panel.addView(this) }
    audio=CheckBox(this).apply { text="Include audio (44.1 kHz stereo)"; isChecked=true; panel.addView(this) }
   convert=button("Convert to BIK") { startConversion() }
-  cancel=button("Cancel") { cancelled.set(true); if(stage in 2..3) runCatching { NativeBridge.cancel() }; status.text="Cancelling…" }
+  cancel=button("Cancel") { cancelled.set(true); if(stage in 2..3) runCatching { NativeBridge.cancel() }; showStatus("Cancelling…") }
   export=button("Export BIK") { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply { type="application/octet-stream"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_TITLE,"converted.bik") },102) }
   exportProfile=button("Export profile CSV") { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply { type="text/csv"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_TITLE,"compression-profile.csv") },103) }
   progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100; panel.addView(this) }
-  status=label("Select an MP4 to begin.")
+  resultSummary=label("")
+  status=label("")
+  renderDisplay()
   mode.onItemSelectedListener=object:AdapterView.OnItemSelectedListener {
    override fun onNothingSelected(parent:AdapterView<*>?){}
    override fun onItemSelected(parent:AdapterView<*>?,view:android.view.View?,position:Int,id:Long){
@@ -97,18 +101,25 @@ class MainActivity : Activity() {
  }
  private fun controls(){ pick.isEnabled=!busy; convert.isEnabled=!busy && input!=null; cancel.isEnabled=busy && stage!=4; export.isEnabled=!busy && ready!=null; exportProfile.isEnabled=!busy && ready?.parentFile?.let { File(it,"profile.csv").isFile }==true; profiling.isEnabled=!busy; compactBundles.isEnabled=!busy; actualFeedback.visibility=if(mode.selectedItemPosition in 1..2 && compactBundles.isChecked)android.view.View.VISIBLE else android.view.View.GONE; actualFeedback.isEnabled=!busy && mode.selectedItemPosition in 1..2 && compactBundles.isChecked; singlePass.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; singlePass.isEnabled=!busy && mode.selectedItemPosition in 1..2; intraRefine.isEnabled=!busy && mode.selectedItemPosition!=3; fps.isEnabled=!busy; mode.isEnabled=!busy; target.isEnabled=!busy && mode.selectedItemPosition in 1..2; target.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; targetLabel.visibility=target.visibility; experimentalInter.visibility=target.visibility; experimentalInter.isEnabled=!busy && mode.selectedItemPosition in 1..2; vq.isEnabled=!busy && mode.selectedItemPosition==0; aq.isEnabled=!busy; audio.isEnabled=!busy }
  private fun checkCancel(){ if(cancelled.get() || Thread.currentThread().isInterrupted) throw CancellationException() }
- private fun update(s:String,p:Int){runOnUiThread { if(!isDestroyed){status.text=s; progress.progress=p} }}
+ private fun renderDisplay(){
+  resultSummary.text=display.summary()
+  resultSummary.visibility=if(display.summary().isEmpty())android.view.View.GONE else android.view.View.VISIBLE
+  status.text=display.status()
+ }
+ private fun showStatus(message:String){display.showStatus(message);renderDisplay()}
+ private fun clearReady(){ready?.parentFile?.deleteRecursively();ready=null}
+ private fun update(s:String,p:Int){runOnUiThread { if(!isDestroyed){showStatus(s); progress.progress=p} }}
  private fun native(isAudio:Boolean,args:Array<String>){checkCancel(); val rc=NativeBridge.run(isAudio,args); checkCancel(); check(rc==0){"Native encoder failed ($rc)"} }
  private fun startConversion(confirmedLossless:Boolean=false){
   val uri=input?:return; val rate=fps.text.toString().toIntOrNull()
-  if(rate==null || rate !in 1..60){status.text="FPS must be 1–60";return}
+  if(rate==null || rate !in 1..60){showStatus("FPS must be 1–60");return}
   val selectedMode=mode.selectedItemPosition; val requested=target.text.toString().toDoubleOrNull()
-  if(selectedMode in 1..2 && (requested==null || !requested.isFinite() || requested<=0 || requested>1000000 || (selectedMode==1 && requested<1))){status.text="Invalid target";return}
+  if(selectedMode in 1..2 && (requested==null || !requested.isFinite() || requested<=0 || requested>1000000 || (selectedMode==1 && requested<1))){showStatus("Invalid target");return}
   if(selectedMode==3 && !confirmedLossless){
    android.app.AlertDialog.Builder(this).setTitle("Lossless video").setMessage("Output can be several gigabytes, especially at 1080p60. Continue?").setNegativeButton("Cancel",null).setPositiveButton("Convert"){_,_->startConversion(true)}.show()
    return
   }
-  if(selectedMode==2 && requireNotNull(requested)*1000000>4294967295.0){status.text="Target exceeds the Bink 32-bit file limit";return}
+  if(selectedMode==2 && requireNotNull(requested)*1000000>4294967295.0){showStatus("Target exceeds the Bink 32-bit file limit");return}
   val q=vq.progress; val a=aq.progress; val withAudio=audio.isChecked
   val withProfile=profiling.isChecked
   val withBundles=compactBundles.isChecked
@@ -116,7 +127,7 @@ class MainActivity : Activity() {
   val actualRateFeedback=selectedMode in 1..2 && withBundles && actualFeedback.isChecked
   val singlePassMode=selectedMode in 1..2 && singlePass.isChecked
   val useInter=selectedMode in 1..2 && experimentalInter.isChecked
-  ready?.parentFile?.deleteRecursively(); ready=null; cancelled.set(false); busy=true; stage=1; controls()
+  clearReady(); display.startConversion(); renderDisplay(); progress.progress=0; cancelled.set(false); busy=true; stage=1; controls()
   worker.execute {
    val startedAt=android.os.SystemClock.elapsedRealtime()
    var dir:File?=null; var result:File?=null
@@ -265,20 +276,37 @@ class MainActivity : Activity() {
     val bundleInfo=if(withBundles)"\nBundle compression (test): ON" else ""
     val refineInfo=if(withRefine)"\nIntra AC refinement (test): ON" else ""
     val feedbackInfo=if(actualRateFeedback)"\nActual-size rate feedback (test): ON" else ""
-    "Conversion complete: $details$targetInfo$warning$rateInfo$measuredLimit$timing$historyInfo$interInfo$bundleInfo$refineInfo$feedbackInfo\nExport BIK to save.${if(withProfile)"\nExport profile CSV to inspect compression." else ""}"
+    "Conversion complete: $details$targetInfo$warning$rateInfo$measuredLimit$timing$historyInfo$interInfo$bundleInfo$refineInfo$feedbackInfo"
    } catch(e:CancellationException){"Conversion cancelled"} catch(e:Exception){"Conversion failed: ${e.message}"} catch(e:LinkageError){"Native library unavailable: ${e.message}"}
    finally { if(result==null)dir?.deleteRecursively() }
    val completed=result
-   runOnUiThread { if(isDestroyed){completed?.parentFile?.deleteRecursively()} else {ready=completed;busy=false;stage=0;status.text=message;progress.progress=if(completed!=null)100 else 0;controls()} }
+   runOnUiThread { if(isDestroyed){completed?.parentFile?.deleteRecursively()} else {ready=completed;busy=false;stage=0;display.finishConversion(message,completed!=null,withProfile);renderDisplay();progress.progress=if(completed!=null)100 else 0;controls()} }
   }
  }
  override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
-  super.onActivityResult(requestCode,resultCode,data); if(resultCode!=RESULT_OK)return; val uri=data?.data?:return
-  if(requestCode==101){input=uri;status.text="MP4 selected. Set quality and FPS.";controls()}
-  if(requestCode==102 || requestCode==103){val bik=ready?:return;val file=if(requestCode==103)File(bik.parentFile,"profile.csv") else bik;if(!file.isFile)return;busy=true;stage=4;controls();worker.execute {
-   val message=runCatching { requireNotNull(contentResolver.openOutputStream(uri,"wt")).use { out->file.inputStream().use { it.copyTo(out) } }; "Export complete" }.getOrElse { "Export failed; destination may be incomplete: ${it.message}" }
-   runOnUiThread {if(!isDestroyed){busy=false;stage=0;status.text=message;controls()}}
-  }}
+  super.onActivityResult(requestCode,resultCode,data)
+  val uri=data?.data
+  if(requestCode==101){
+   if(resultCode==RESULT_OK && uri!=null){
+    input=uri;display.inputSelected();renderDisplay();controls()
+   }
+   return
+  }
+  if(requestCode!=102 && requestCode!=103)return
+  val kind=if(requestCode==103)ConversionDisplay.ExportKind.PROFILE else ConversionDisplay.ExportKind.BIK
+  if(resultCode!=RESULT_OK || uri==null){display.exportCancelled(kind);renderDisplay();return}
+  val bik=ready
+  val file=if(kind==ConversionDisplay.ExportKind.PROFILE)bik?.parentFile?.let { File(it,"profile.csv") } else bik
+  if(file==null || !file.isFile){display.exportUnavailable(kind);renderDisplay();return}
+  busy=true;stage=4;display.exportStarted(kind);renderDisplay();controls()
+  worker.execute {
+   val failure=runCatching { requireNotNull(contentResolver.openOutputStream(uri,"wt")).use { out->file.inputStream().use { it.copyTo(out) } } }.exceptionOrNull()
+   runOnUiThread {if(!isDestroyed){
+    busy=false;stage=0
+    if(failure==null)display.exportComplete(kind) else display.exportFailed(kind,failure.message?:failure.javaClass.simpleName)
+    renderDisplay();controls()
+   }}
+  }
  }
  override fun onDestroy(){cancelled.set(true);if(stage in 2..3)runCatching { NativeBridge.cancel() };handler.removeCallbacks(tick);worker.shutdownNow();if(!busy)ready?.parentFile?.deleteRecursively();super.onDestroy()}
 }
