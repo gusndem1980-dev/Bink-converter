@@ -29,6 +29,11 @@ def check(profile, video):
                 assert sum(n(f"intra_q{j}") for j in range(16)) == n("block_5")
                 assert sum(n(f"inter_q{j}") for j in range(16)) == n("block_7")
                 assert all(n(k)>=0 for k in ("plane_bytes","plane_encode_us","frame_encode_us"))
+                if "intra_pruned_blocks" in row:
+                    blocks, removed, saved = (n(k) for k in ("intra_pruned_blocks", "intra_removed_ac", "intra_saved_bit_count"))
+                    assert 0 <= blocks <= n("block_5")
+                    assert blocks <= removed <= 32*blocks
+                    assert (saved == 0 if blocks == 0 else saved >= 3*blocks)
                 planes[plane] = n("plane_bytes")
             assert sum(planes.values()) + 4 == frame_bytes
         assert next(rows, None) is None

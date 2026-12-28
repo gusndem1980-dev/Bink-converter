@@ -4,6 +4,7 @@
 #include "bitstream.hpp"
 #include "profile.hpp"
 #include "bundle.hpp"
+#include "intra_refine.hpp"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -139,7 +140,7 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
       std::array<unsigned,65> cost{},len{};std::array<bool,65> repeat{};cost[64]=0;cost[63]=8;
       for(int i=62;i>=0;--i){cost[i]=10000;bool eq=true;for(unsigned k=1;k<=16&&i+k<=64;++k){eq=eq&&scan[i+k-1]==scan[i];unsigned v=5+8*(eq?1:k)+cost[i+k];if(v<cost[i]){cost[i]=v;len[i]=k;repeat[i]=eq;}}}
       // Compare AC against actual available intra/run/raw alternatives.
-      DctLow candidate{}; const bool intraOK=dctMode && lowDct(block,candidate);
+      DctLow candidate{}; const bool intraOK=dctMode && lowDct(block,candidate,intraRefineMode?exactIntraCandidate:nullptr);
       if(interPreviewMode && checkedTemporal){
        std::array<uint8_t,64> ref{},r{};DctLow d{};
        for(unsigned j=0;j<8;j++)std::memcpy(ref.data()+j*8,prev->data()+size_t(y+j)*w+x,8);
@@ -191,7 +192,9 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
        }
        if(selected){types.push_back(7);inter.push_back(bestD);mx.push_back(uint8_t(int8_t(bx)));my.push_back(uint8_t(int8_t(by)));for(unsigned j=0;j<8;j++)std::memcpy(recon->data()+size_t(y+j)*w+x,bestR.data()+j*8,8);++interBlocks;++interACBlocks;++interQuantUsed[bestD.quant];continue;}
       }
-      if(intraOK && cost[0]+4>dctCost(candidate) && dctCost(candidate)<512){types.push_back(5);dc.push_back(candidate);++quantUsed[candidate.quant];if(recon){auto r=reconstruct(candidate);for(unsigned j=0;j<8&&y+j<h;j++)std::memcpy(recon->data()+size_t(y+j)*w+x,r.data()+j*8,8);}}
+      if(intraOK && cost[0]+4>dctCost(candidate) && dctCost(candidate)<512){
+       if(intraRefineMode){const auto change=refineIntra(block,candidate);if(profile&&change.removed){++profile->intraPrunedBlocks;profile->intraRemovedAC+=change.removed;profile->intraSavedBitCount+=change.saved;}}
+       types.push_back(5);dc.push_back(candidate);++quantUsed[candidate.quant];if(recon){auto r=reconstruct(candidate);for(unsigned j=0;j<8&&y+j<h;j++)std::memcpy(recon->data()+size_t(y+j)*w+x,r.data()+j*8,8);}}
       else if(cost[0]+4<512){types.push_back(3);for(unsigned i=0;i<63;){unsigned k=len[i];runs.push_back(k-1);flags.push_back(repeat[i]);if(repeat[i])colors.push_back(scan[i]);else colors.insert(colors.end(),scan.begin()+i,scan.begin()+i+k);i+=k;if(i==63)colors.push_back(scan[63]);}}
       else{types.push_back(9);colors.insert(colors.end(),block.begin(),block.end());}
      }}

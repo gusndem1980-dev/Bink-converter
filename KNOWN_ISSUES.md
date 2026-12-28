@@ -1,4 +1,4 @@
-# KNOWN ISSUES — M2.4.1 preview
+# KNOWN ISSUES — M2.4.2 preview
 
 Updated 28 Desember 2026. **Status:** OPEN = belum diselesaikan; WATCH = sudah dipulihkan/diterima pada cakupan tes tetapi perlu regresi; PENDING = butuh bukti. Severity P0 blocker release/risiko kompatibilitas atau data, P1 penting, P2 peningkatan. Tidak semua keterbatasan memblokir release jika scope dinyatakan jelas.
 
@@ -45,4 +45,9 @@ BIK-002/004/005 tetap OPEN. Host compact bundle syntax valid dengan FFmpeg exact
 
 M2.4.1 benchmark utama: [CI #36](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52241904262) SUCCESS, CSV PASS, in-game dilaporkan normal (audio/sync terpisah belum dirinci). 1080p60, 14,9 s, 20.000 kbps target, bundle ON/motion OFF, profile ON/stereo Q100: 59,02 MB, 31.282 kbps, +56,4%, 4:50 satu pass; dibanding M2.4.0 turun 28,22% total, 28,48% video. Legacy estimate 81.463.400 byte persis baseline; seluruh 894 frame q0. Type -71,02%, motion -36,46%; intra DC+payload tak berubah, kini 62,89% payload. Detail [TEST_RESULTS.md](TEST_RESULTS.md).
 
-BIK-002/004/005 tetap OPEN: bitrate belum mencapai target, DCT kini dominan, konversi masih 4:50, default eksperimen OFF. M2.4.2 berikutnya (usulan implementasi terisolasi): evaluasi optimasi intra DCT berbasis actual coefficient payload cost dan sparse AC pruning/refinement, hanya kandidat yang lolos exact integer reconstruction peak/MSE bound yang sudah ada, tanpa memperlonggar toleransi default dan tanpa perubahan audio, FPS, resolusi, motion search, bundle baseline. Opt-in OFF; pertahankan bundle ON saat uji A/B. Uji PSNR/error/cost, drift temporal, host decoder exact terhadap recon output, key/delta dan GTA ghosting; hasil visual tidak dijamin bit-identik seperti bundle karena koefisien bisa berubah. Jika tidak efektif atau cacat, rollback. Rate control feedback aktual lanjutan tetap terpisah; target 20.000 kbps tidak dijanjikan.
+BIK-002/004/005 tetap OPEN: bitrate belum mencapai target, DCT kini dominan, konversi masih 4:50, default eksperimen OFF. Rencana awal M2.4.2 (sebelum implementasi di atas): evaluasi optimasi intra DCT berbasis actual coefficient payload cost dan sparse AC pruning/refinement, hanya kandidat yang lolos exact integer reconstruction peak/MSE bound yang sudah ada, tanpa memperlonggar toleransi default dan tanpa perubahan audio, FPS, resolusi, motion search, bundle baseline. Opt-in OFF; pertahankan bundle ON saat uji A/B. Uji PSNR/error/cost, drift temporal, host decoder exact terhadap recon output, key/delta dan GTA ghosting; hasil visual tidak dijamin bit-identik seperti bundle karena koefisien bisa berubah. Jika tidak efektif atau cacat, rollback. Rate control feedback aktual lanjutan tetap terpisah; target 20.000 kbps tidak dijanjikan.
+
+
+## M2.4.2 watch
+
+BIK-002/004/005 **OPEN**. Intra experiment default OFF: exact local gates cannot guarantee globally lower file size/PSNR; host 75f +1,45% size despite +0,288 dB PSNR. In-game + Android CI pending. Jika artifact ghosting/temporal atau benefit tidak ada, disable/revert. Target 20.000 kbps belum tercapai pada benchmark nyata M2.4.1 (+56,4%).

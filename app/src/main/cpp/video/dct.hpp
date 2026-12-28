@@ -20,17 +20,20 @@ template<class Sample> inline void fastForward(Sample sample,double* out){
  double rows[8][8]{};for(int y=0;y<8;y++)for(int u=0;u<8;u++)for(int x=0;x<8;x++)rows[y][u]+=sample(y*8+x)*a[u][x];
  for(int k=0;k<64;k++){int u=scanD[k]%8,v=scanD[k]/8;double z=0;for(int y=0;y<8;y++)z+=rows[y][u]*a[v][y];out[k]=z;}
 }
-inline bool lowDct(const std::array<uint8_t,64>& p,DctLow& d){
+using IntraCandidateGate=bool(*)(const std::array<uint8_t,64>&,const DctLow&);
+inline bool lowDct(const std::array<uint8_t,64>& p,DctLow& d,IntraCandidateGate exactGate=nullptr){
  static const auto basis=[](){std::array<std::array<double,64>,64> b{};for(int k=0;k<64;k++){int u=scanD[k]%8,v=scanD[k]/8;for(int y=0;y<8;y++)for(int x=0;x<8;x++)b[k][y*8+x]=std::cos((2*x+1)*u*3.141592653589793/16)/std::cos(u*3.141592653589793/16)*std::cos((2*y+1)*v*3.141592653589793/16)/std::cos(v*3.141592653589793/16);}return b;}();
  static const auto norm=[](){std::array<double,64> n{};for(int k=0;k<64;k++)for(double v:basis[k])n[k]+=v*v;return n;}();
  double coeff[64]{};if(std::getenv("BINK_FAST_DCT")){fastForward([&](int i){return p[i];},coeff);for(int k=0;k<64;k++)coeff[k]=coeff[k]/norm[k]*524288;}else{for(int k=0;k<64;k++){double v=0;for(int i=0;i<64;i++)v+=p[i]*basis[k][i];coeff[k]=v/norm[k]*524288;}}
  unsigned best=~0u;
  for(unsigned qi=0;qi<=maxQuant;qi++){
  const auto& qt=quantTable[qi];int q[64]{};double recon[64]{};
- for(int k=0;k<64;k++){q[k]=int(std::lround(coeff[k]/qt[k]));recon[k]=std::floor(q[k]*double(qt[k])/2048)/256;}
+ for(int k=0;k<64;k++){q[k]=int(std::lround(coeff[k]/qt[k]));if(!exactGate)recon[k]=std::floor(q[k]*double(qt[k])/2048)/256;}
  if(q[0]<0||q[0]>2047)continue;
  DctLow c{};c.dc=q[0];c.quant=qi;for(int k=1;k<64;k++)c.ac[k-1]=q[k];unsigned cost=dctCost(c);if(cost>=best)continue;
- double err=0;bool ok=true;for(int i=0;i<64;i++){double v=0;for(int k=0;k<64;k++)v+=recon[k]*basis[k][i];if(v<1||v>254||std::abs(v-p[i])>maxError){ok=false;break;}err+=(v-p[i])*(v-p[i]);}if(!ok||err>64*maxMse)continue;
+ if(exactGate){if(!exactGate(p,c))continue;}else{
+  double err=0;bool ok=true;for(int i=0;i<64;i++){double v=0;for(int k=0;k<64;k++)v+=recon[k]*basis[k][i];if(v<1||v>254||std::abs(v-p[i])>maxError){ok=false;break;}err+=(v-p[i])*(v-p[i]);}if(!ok||err>64*maxMse)continue;
+ }
  best=cost;d=c;
  }return best!=~0u;
 }

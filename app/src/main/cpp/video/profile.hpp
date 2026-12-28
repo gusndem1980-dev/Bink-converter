@@ -13,6 +13,7 @@ inline constexpr std::array<const char*,BitKinds> profileNames={"tree_bits","typ
 struct PlaneProfile {
  uint64_t bytes=0, encodeUs=0, legacyBytes=0;
  unsigned typeTree=0,xTree=0,yTree=0;
+ uint64_t intraPrunedBlocks=0,intraRemovedAC=0,intraSavedBitCount=0;
  std::array<uint64_t,10> blocks{};
  std::array<uint64_t,16> intraQ{}, interQ{};
  std::array<uint64_t,BitKinds> bits{};
@@ -27,7 +28,7 @@ inline void profileHeader(std::ostream& o){
  for(unsigned i=0;i<10;i++)o<<",block_"<<i;
  for(unsigned i=0;i<16;i++)o<<",intra_q"<<i;
  for(unsigned i=0;i<16;i++)o<<",inter_q"<<i;
- o<<",legacy_frame_bytes,legacy_plane_bytes,type_tree,x_tree,y_tree\n";
+ o<<",legacy_frame_bytes,legacy_plane_bytes,type_tree,x_tree,y_tree,intra_pruned_blocks,intra_removed_ac,intra_saved_bit_count\n";
 }
 inline void profileRows(std::ostream& o,const FrameProfile& f,uint32_t frame,bool key,uint32_t w,uint32_t h,uint32_t num,uint32_t den,double target,int rateQ,unsigned maxQ,double error,double mse,uint64_t bytes,uint64_t us){
  for(unsigned i=0;i<3;i++){
@@ -37,6 +38,6 @@ inline void profileRows(std::ostream& o,const FrameProfile& f,uint32_t frame,boo
   for(auto n:p.blocks)o<<','<<n;
   for(auto n:p.intraQ)o<<','<<n;
   for(auto n:p.interQ)o<<','<<n;
-  o<<','<<(4+f.planes[0].legacyBytes+f.planes[1].legacyBytes+f.planes[2].legacyBytes)<<','<<p.legacyBytes<<','<<p.typeTree<<','<<p.xTree<<','<<p.yTree<<'\n';
+  o<<','<<(4+f.planes[0].legacyBytes+f.planes[1].legacyBytes+f.planes[2].legacyBytes)<<','<<p.legacyBytes<<','<<p.typeTree<<','<<p.xTree<<','<<p.yTree<<','<<p.intraPrunedBlocks<<','<<p.intraRemovedAC<<','<<p.intraSavedBitCount<<'\n';
  }
 }

@@ -1,6 +1,6 @@
 # ARCHITECTURE — Bink Converter
 
-Checkpoint M2.4.1 preview (28 Desember 2026). Dokumen ini menjelaskan **implementasi yang ada**, bukan desain ideal. Perubahan rencana ada di [ROADMAP.md](ROADMAP.md).
+Checkpoint M2.4.2 preview (28 Desember 2026). Dokumen ini menjelaskan **implementasi yang ada**, bukan desain ideal. Perubahan rencana ada di [ROADMAP.md](ROADMAP.md).
 
 ## 1. Sistem dan alur utama
 
@@ -124,3 +124,10 @@ Untuk mengisolasi representasi pertama, native rate controller masih mendapat by
 `video/bundle.hpp` menyusun canonical prefix shapes, permutation prefix 1..8 (sisa ascending), memilih exact cost, dan menulis type/motion. `blocks.hpp` mengumpulkan row decisions sebelum header, memilih plan type/X/Y per plane, mengakumulasi delta bit dibanding legacy. Tree order tetap (block type slot 0, X/Y slot 20/21, sisa tree zero). Row counts dan sign tetap; type 12–15 hanya repeat syntax. Fixed tree 0 pada OFF tetap identity. `main.cpp` menghitung actual vs legacy total, native profile optional; UI pass selection/retry memakai output actual. Host test `g++ -std=c++17 -O2 app/src/main/cpp/video/test_bundle.cpp -o test_bundle && ./test_bundle`; `python3 tests/check_bundle_pair.py legacy.csv legacy.bik compact.csv compact.bik` (video-only); external FFmpeg exact decode comparison dilakukan di host.
 
 Format reference for BIKi leaf-count shapes, explicit symbol permutation, run-repeat and signed vector uniform coding: [FFmpeg binkdata.h](https://ffmpeg.org/doxygen/4.4/binkdata_8h_source.html), [bink.c](https://ffmpeg.org/doxygen/4.4/libavcodec_2bink_8c_source.html). New encoder logic independently implements syntax/cost selection; no FFmpeg runtime dependency.
+
+
+## M2.4.2 — Intra AC Refinement (preview)
+
+M2.4.2 preview — **Experimental Intra AC Refinement (test)**, default OFF, tidak aktif untuk Lossless/Quality 100. Dua langkah terisolasi: seleksi quantizer Intra DCT menggunakan exact integer IDCT (range 1–254, peak/MSE preset tidak dinaikkan) alih-alih floating approximation; lalu pada blok type 5 yang sudah dipilih, ranking AC lemah menurut amplitudo dequantized, uji maksimal enam prefix (1/2/4/8/16/32), zero AC hanya bila hemat minimal 3 bit payload dan exact reconstruction lolos range 0–255, source peak/MSE serta delta peak ≤ min(8, 0,4×maxError), delta MSE ≤ min(16, 0,25×maxMse). DC/quant dijaga pada tahap pruning; gate awal dapat memilih quant berbeda dari M2.4.1. Tidak mengubah audio, mode motion search, rate limit, FPS, resolusi atau baseline bundle. Karena referensi bisa berubah, total ukuran/PSNR tidak dijamin membaik; bukan lossless representation seperti M2.4.1. CLI `refine-bundle-kbps=20000`; CSV tambahan `intra_pruned_blocks`, `intra_removed_ac`, `intra_saved_bit_count` (penghematan lokal estimasi payload, **bukan** penghematan total file). Profil footer `# intra_refine=true/false`.
+
+`video/intra_refine.hpp`, `video/dct.hpp`, `video/reconstruct.hpp` and `video/blocks.hpp`: exact candidate gate and bounded refinement before native recon storage. `reconstructIntra()` shares the existing integer IDCT with byte output and emits raw signed values for gating. No per-plane shared writes except existing stats; feature flag is set/reset per native job. Run `g++ -std=c++17 -O2 app/src/main/cpp/video/test_intra_refine.cpp -o test_intra_refine && ./test_intra_refine` host. `tests/check_profile.py` also checks refinement counters when present.
