@@ -124,3 +124,8 @@ For the tested 1080p60, 14.9 s source, a 20,000 kbps request with Bundle ON and 
 ## M2.4.6 — Near-floor heuristic validation (30 Desember 2026)
 
 **Observed on one handset/source:** 80.11% of frames and 86.81% of rate payload were at q0; policy `near80_payload85_v1` stopped after one pass. Output 60.28 MB / 31,996 kbps against 20,000 kbps target (+59.79%). This is an early-stop efficiency improvement, not a compression-ratio or target-bitrate improvement. A second materially different source is required before treating the 80%/85% heuristic as broadly reliable. The exact output's GTA V playback and explicit audio/synchronization checks are still pending. Keep opt-in and retain the previous retry behavior as fallback if regression appears.
+
+
+### M2.4.6 playback status update (30 Desember 2026)
+
+The exact 60.28 MB near-floor handset output has now been tested in GTA V; user reports normal visuals and normal audio. Basic playback issue is not observed on this sample. Explicit A/V sync and stereo-channel integrity remain unverified; broader source/device coverage and alternate-source validation of the 80%/85% heuristic are still open. Keep experimental policy opt-in.
