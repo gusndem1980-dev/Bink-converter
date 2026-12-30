@@ -129,3 +129,10 @@ For the tested 1080p60, 14.9 s source, a 20,000 kbps request with Bundle ON and 
 ### M2.4.6 playback status update (30 Desember 2026)
 
 The exact 60.28 MB near-floor handset output has now been tested in GTA V; user reports normal visuals and normal audio. Basic playback issue is not observed on this sample. Explicit A/V sync and stereo-channel integrity remain unverified; broader source/device coverage and alternate-source validation of the 80%/85% heuristic are still open. Keep experimental policy opt-in.
+
+
+### M2.4.6 near-floor boundary and frame accounting — 30 Desember 2026
+
+A second CSV run narrowly missed the 85% near-floor payload threshold on pass 1 (84.16%, with 81.73% q0 frames), causing a retry; pass 2 reached the confirmed floor. User reports the selected BIK plays normally in GTA V, visual and audio. Do not lower the threshold yet; collect more evidence and evaluate false early-stop risk.
+
+The uploaded MP4 reports 893 frames via ffprobe (60 fps, 14.883333 s), while this run's profile records 881 encoded frames. Android MediaExtractor track duration, decoder output timestamps/count and native encoder frame count are not all captured together, so the cause is unknown. This is a diagnostic gap, not a confirmed defect. M2.4.7 should add frame-accounting metadata before altering decode behavior.
