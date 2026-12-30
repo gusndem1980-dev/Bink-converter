@@ -211,3 +211,12 @@ M2.4.5 (28 Desember 2026): opt-in Exact IDCT-only mode isolates the already exis
 - [x] Primary 1080p60, 75 MB target-size test: one pass, 73.10 MB (−2.54%), 2:55; tester reports GTA V in-game normal; CSV validates Exact IDCT-only ON and zero pruning.
 - [ ] Remaining M2.4.5 gate: 20 Mbps bitrate-floor diagnostic with Exact IDCT-only ON; alternate source; explicit audio/stereo/sync check. Keep experimental modes opt-in until these gates are met.
 - [ ] After the gate, decide whether M2.4.6 should focus on rate-floor diagnostics/preset guidance or a narrowly scoped compression experiment. Do not promise 20 Mbps if the content/encoder floor prevents it.
+
+
+## M2.4.5 — 20 Mbps floor diagnostic checkpoint (30 Desember 2026)
+
+- [x] Exact IDCT-only 1080p60 handset test; GTA V playback reported normal.
+- [x] CSV confirms 20,000 kbps requested; final 31,280.2 kbps (+56.40%), 59.014 MB, 5:07; selected pass 2 reached q0 on all 894 frames. Exact-only active; zero AC pruning.
+- [ ] M2.4.6: improve floor detection/retry policy. Avoid a second pass at a lower nominal target after evidence indicates q0 saturation; expose a measured minimum bitrate/target-infeasible warning rather than claim target success.
+- [ ] Validate the revised decision policy with pass-1 floor proportions and a second materially different source; do not alter quantization/error bounds, resolution or FPS implicitly.
+- [ ] Continue codec-compatible representation research only with decoder exactness and GTA visual QA. Explicit audio/stereo/sync test remains pending.
