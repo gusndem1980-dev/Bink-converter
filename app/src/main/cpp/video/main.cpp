@@ -106,9 +106,12 @@ void encode(const char* input,const char* output,uint32_t w,uint32_t h,uint32_t 
  patch(4,uint32_t(total-8));patch(12,mx);o.seekp(44);B index;for(auto x:offsets)put(index,x);put(index,uint32_t(total));o.write(reinterpret_cast<const char*>(index.data()),index.size());o.close();if(!o)throw std::runtime_error("finalize failed");
  std::array<uint64_t,9> completedRateStats{};
  if(targetKbps){double actual=total*8.0*num/(1000.0*den*count);const uint64_t payload=total-header.size();
- // A retry farther into a saturated bound is unlikely to improve the result.
+ // Confirmed floor: >=90% of frames and payload. Near-floor heuristic: >=80% of frames and >=85% of payload.
+ // Near-floor is a conservative retry stop signal, not a mathematical minimum guarantee.
  int flags=0;
- if(floorFrames*10ull>=9ull*count&&floorBytes*10ull>=9ull*payload)flags|=1;
+ const bool floorSaturated=floorFrames*10ull>=9ull*count&&floorBytes*10ull>=9ull*payload;
+ if(floorSaturated)flags|=1;
+ else if(floorFrames*5ull>=4ull*count&&floorBytes*100ull>=85ull*payload)flags|=4;
  if(ceilingFrames*10ull>=9ull*count&&ceilingBytes*10ull>=9ull*payload)flags|=2;
  completedRateStats={count,floorFrames,ceilingFrames,payload,floorBytes,ceilingBytes,uint64_t(flags),uint64_t(qmin),uint64_t(qmax)};
  std::cout<<"rate_flags="<<flags<<" floor_frames="<<floorFrames<<"/"<<count<<" ceiling_frames="<<ceilingFrames<<"/"<<count<<" payload_bytes="<<payload<<" floor_bytes="<<floorBytes<<" ceiling_bytes="<<ceilingBytes<<" actual_feedback="<<(actualFeedback?1:0)<<"\n";std::cout<<"target_kbps="<<targetKbps<<" actual_kbps="<<actual<<" deviation_pct="<<100*(actual/targetKbps-1)<<" quality_range="<<qmin<<".."<<qmax<<"\n";if(std::abs(actual/targetKbps-1)>0.05)std::cerr<<"warning: bitrate outside 5% tolerance\n";}
