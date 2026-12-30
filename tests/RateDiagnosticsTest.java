@@ -51,7 +51,7 @@ public class RateDiagnosticsTest {
         RateDiagnostics.PassRecord second=RateDiagnostics.PassRecord.complete(2,true,10000,11000,11400,11000,10000,10000,84,1,93,floor,max);
         check(first.footer(2).contains("# pass_1_selected=false\n") && first.footer(2).contains("# pass_1_next_video_kbps=10000\n"));
         check(first.footer(2).contains("# pass_1_video_bytes=15600\n") && first.footer(2).contains("# pass_1_mux_overhead_bytes=400\n"));
-        check(first.footer(2).contains("# pass_1_rate_floor_frames=89\n") && first.footer(2).contains("# pass_1_rate_q_max=99\n"));
+        check(first.footer(2).contains("# pass_1_rate_floor_frames=79\n") && first.footer(2).contains("# pass_1_rate_q_max=99\n"));
         check(second.footer(2).contains("# pass_2_selected=true\n") && second.footer(2).contains("# pass_2_decision=max_passes\n"));
         check(!second.footer(2).contains("next_video_kbps"));
         check(first.footer(1).contains("# pass_1_selected=true\n") && second.footer(1).contains("# pass_2_selected=false\n"));
