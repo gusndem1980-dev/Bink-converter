@@ -14,7 +14,7 @@ internal fun frameBeforeTimestamp(frame: Int, fps: Int, timestampUs: Long): Bool
 
 /** Bounded-memory decode to a seekable YUV spool for the existing native encoder. */
 class VideoDecoder {
-    data class Result(val width: Int, val height: Int, val frames: Int, val fps: Int, val firstPtsUs: Long)
+    data class Result(val width: Int, val height: Int, val frames: Int, val fps: Int, val firstPtsUs: Long, val lastPtsUs: Long, val extractorSamples: Int, val decodedImages: Int, val trackDurationUs: Long, val sourceExpectedFrames: Long, val outputExpectedFrames: Long)
     private fun pack(image: Image): ByteArray {
         val r = image.cropRect
         require(r.width() % 2 == 0 && r.height() % 2 == 0 && r.left % 2 == 0 && r.top % 2 == 0) { "Odd YUV crop unsupported" }
@@ -64,7 +64,7 @@ class VideoDecoder {
             val c = MediaCodec.createDecoderByType(track.mime); codec = c
             c.configure(format, null, null, 0); c.start(); started = true
             var inputDone = false; var done = false; var first = Long.MIN_VALUE
-            var previous: ByteArray? = null; var lastPts = 0L; var count = 0; var w = 0; var h = 0
+            var previous: ByteArray? = null; var lastPts = 0L; var lastPtsAbsolute = 0L; var count = 0; var extractorSamples = 0; var decodedImages = 0; var w = 0; var h = 0
             var lastActivity = android.os.SystemClock.elapsedRealtime()
             output.outputStream().buffered().use { sink ->
                 val info = MediaCodec.BufferInfo()
@@ -77,7 +77,7 @@ class VideoDecoder {
                             val b = requireNotNull(c.getInputBuffer(idx)); b.clear()
                             val n = ex.readSampleData(b,0)
                             if (n < 0) { c.queueInputBuffer(idx,0,0,0,MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true }
-                            else { c.queueInputBuffer(idx,0,n,ex.sampleTime,0); ex.advance() }
+                            else { c.queueInputBuffer(idx,0,n,ex.sampleTime,0); extractorSamples++; ex.advance() }
                             lastActivity = android.os.SystemClock.elapsedRealtime()
                         }
                     }
@@ -93,6 +93,8 @@ class VideoDecoder {
                                     pack(it)
                                 }
                                 val pts = info.presentationTimeUs
+                                decodedImages++
+                                lastPtsAbsolute = pts
                                 if (first == Long.MIN_VALUE) first = pts
                                 val rel = pts-first
                                 require(rel >= lastPts && rel <= 3600000000L) { "Unsupported timestamp" }
@@ -117,7 +119,7 @@ class VideoDecoder {
                 }
             }
             success = true
-            return Result(w,h,count,fps,first)
+            return Result(w,h,count,fps,first,lastPtsAbsolute,extractorSamples,decodedImages,track.durationUs ?: -1L,FrameAccounting.estimateFrames(track.durationUs ?: -1L,track.fps ?: fps),FrameAccounting.estimateFrames(track.durationUs ?: -1L,fps))
         } finally {
             if (started) runCatching { codec?.stop() }; runCatching { codec?.release() }; ex.release()
             if (!success) output.delete()
