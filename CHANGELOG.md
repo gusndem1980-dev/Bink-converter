@@ -279,3 +279,12 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - Recorded Exact IDCT-only handset test: 1080p60, 20 Mbps request, final 59.014 MB / 31,280 kbps (+56.40%), 5:07, two passes.
 - CSV shows selected pass at q0 on all 894 frames; Exact IDCT-only active and AC pruning counters zero. GTA V playback reported normal.
 - No default or quality-limit changes. Further work should improve floor detection/retry policy and test a different source.
+
+
+## M2.4.6 Preview — Near-Floor early stop (30 Desember 2026)
+
+- Added native near-floor flag (80% frames and 85% payload at q0) and retry-stop reason; UI explains that target was not reached and retry was skipped.
+- Added Java policy validation, backward-compatible CSV checker, and CSV policy marker `near80_payload85_v1`.
+- Android CI #70 SUCCESS: policy, conversion/export display, isolated intra-mode tests, debug APK build and artifact upload all passed.
+- Handset CSV: 1080p60/14.9 s, 20 Mbps request; near-floor triggered at 717/894 q0 frames and 86.81% q0 payload; one pass, 60.28 MB output, 31,996 kbps, +59.79%, 2:43. It avoids an unproductive retry but does not meet the requested bitrate.
+- Exact output's GTA V playback, separate audio/sync and alternate-source validation are pending. Experimental feature remains opt-in; no merge or release yet.
