@@ -265,3 +265,10 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 
 
 **Rencana awal M2.4.4 (sebelum implementasi):** pertahankan summary konversi setelah ekspor BIK/CSV, pisahkan status ekspor dari hasil terpilih agar bitrate/ukuran/deviation/waktu/pass tetap terbaca. No native or retry-policy changes; preserve Auto and explicit Single pass. Validate Target file size on same benchmark (75 MB decimal, 60fps, Bundle/Refine/Actual Feedback ON, Motion OFF, Single pass OFF, CSV ON, stereo Q100), 8% tolerance applied to muxed total; compare 40 Mbps regression where needed and report separately visual/audio/sync. Test both exports, cancelled export and subsequent conversion (no stale summary). Feasible-target OFF/ON A/B, other sources/devices and compression work (separate exact-IDCT gate vs AC pruning) remain pending.
+
+
+## M2.4.5 Preview — 30 Desember 2026
+
+- Added isolated optional Exact IDCT-only mode, distinct from combined Intra AC Refinement.
+- Android CI #49 succeeded; handset 1080p60/75 MB target test completed in one pass at 73.10 MB (−2.54%), 2:55. Tester reports GTA V playback normal.
+- CSV confirms Exact IDCT-only active and all AC-pruning counters zero. No default changes; broader source and audio/sync QA remain pending.
