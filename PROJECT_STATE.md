@@ -181,3 +181,8 @@ Tes perangkat: APK M2.4.0 preview, MP4 Full HD benchmark yang sama, output 60 fp
 Source di GitHub adalah rujukan utama; scratch lokal tidak dijadikan ketergantungan. Tidak ada bukti final signed APK, release tag, audit lisensi lengkap atau kompatibilitas lintas device. Histori pra-GitHub diringkas dari README baseline dan laporan tester; rincian yang tidak dapat diverifikasi ditandai, bukan direka.
 
 Lanjutkan secara incremental, satu perubahan besar per milestone. Jika menggunakan akun/asisten lain, berikan URL repository dan akses sah ke repo private; tidak perlu menyalin semua riwayat percakapan.
+
+
+## M2.4.6 GTA V playback confirmation — 30 Desember 2026
+
+User tested the exact 60.28 MB near-floor output in GTA V and reports **visual playback normal and audio normal**. This closes the basic in-game visual/audio playback gate for this sample. Explicit A/V synchronization and stereo-channel integrity were not separately described, so retain those as not independently verified. Next required validation remains a materially different source (motion/detail complexity) to check the 80% frame / 85% q0-payload heuristic before merge or release. Experimental policy remains opt-in.
