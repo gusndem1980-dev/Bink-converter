@@ -1,3 +1,11 @@
+# CURRENT CHECKPOINT — 30 Desember 2026
+
+**M2.4.5 Exact IDCT-only handset test:** Android CI #49 SUCCESS; tester reports GTA V playback normal. Uploaded CSV validates Exact IDCT-only ON, AC refinement OFF, zero pruning counters, one pass within target-size tolerance. Output 73.097768 MB (decimal) for 75 MB target (−2.53631%), 175.213 s total. See TEST_RESULTS.md for full metrics and comparison. Dedicated audio listening/stereo/synchronization observations remain unconfirmed; do not infer them solely from `audio_present=true`.
+
+**Next action:** run the controlled 20,000 kbps video-bitrate floor diagnostic using Exact IDCT-only ON and the same Full HD source/settings otherwise. Keep both Exact IDCT-only and combined AC refinement optional; do not change defaults until alternate-source and audio/sync QA.
+
+---
+
 # PROJECT STATE — Bink Converter
 
 **Checkpoint pengembangan:** 28 Desember 2026 (resume setelah handoff 27 Desember)  
