@@ -65,7 +65,7 @@ class MainActivity : Activity() {
     override fun onStartTrackingTouch(b:SeekBar?){}; override fun onStopTrackingTouch(b:SeekBar?){}
    }) }
   }
-  label("Bink Converter — M2.4.6 preview")
+  label("Bink Converter — M2.4.7 preview")
   pick=button("Select MP4") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type="video/mp4"; addCategory(Intent.CATEGORY_OPENABLE) },101) }
   label("Output FPS (1–60)")
   fps=EditText(this).apply { inputType=2; setText("30"); panel.addView(this) }
@@ -245,7 +245,7 @@ class MainActivity : Activity() {
     check(passHistory.size==attempts && passHistory.count { it.completed && it.pass==bestPass }==1){"Pass history mismatch"}
     if(withProfile){
      val report=File(work,"trial-$bestPass.csv")
-     report.appendText("\n# selected_pass=$bestPass\n# attempted_passes=$attempts\n# max_passes=$maxPasses\n# single_pass_mode=$singlePassMode\n# video_decode_ms=$videoDecodeMs\n# audio_decode_ms=$audioDecodeMs\n# selected_native_video_ms=$bestNativeVideoMs\n# selected_audio_mux_ms=$bestNativeAudioMs\n# total_elapsed_ms=${android.os.SystemClock.elapsedRealtime()-startedAt}\n# video_bytes=$bestVideoBytes\n# output_bytes=${output.length()}\n# encoding_mode=$selectedMode\n# requested_target=${if(controlled)requested else 0}\n# motion_inter=$useInter\n# compact_bundles=$withBundles\n# intra_refine=$withRefine\n# intra_exact_only=$withExactOnly\n# actual_rate_feedback=$actualRateFeedback\n# retry_stop_reason=${stopReason.name.lowercase(java.util.Locale.US)}\n# mux_overhead_bytes=$muxBytes\n# selected_requested_video_kbps=$bestRequestedKbps\n# audio_quality=$a\n# audio_present=${track!=null}\n# rate_floor_policy=near80_payload85_v1\n")
+     report.appendText("\n# source_track_duration_us=${decoded.trackDurationUs}\n# source_fps_metadata=${t.fps ?: -1}\n# requested_output_fps=$rate\n# source_expected_frames_estimate=${decoded.sourceExpectedFrames}\n# output_expected_frames_estimate=${decoded.outputExpectedFrames}\n# extractor_samples_read=${decoded.extractorSamples}\n# mediacodec_output_frames=${decoded.decodedImages}\n# yuv_frames_written=${decoded.frames}\n# native_encoder_frames=${selectedStats?.frames ?: decoded.frames}\n# first_pts_us=${decoded.firstPtsUs}\n# last_pts_us=${decoded.lastPtsUs}\n# selected_pass=$bestPass\n# attempted_passes=$attempts\n# max_passes=$maxPasses\n# single_pass_mode=$singlePassMode\n# video_decode_ms=$videoDecodeMs\n# audio_decode_ms=$audioDecodeMs\n# selected_native_video_ms=$bestNativeVideoMs\n# selected_audio_mux_ms=$bestNativeAudioMs\n# total_elapsed_ms=${android.os.SystemClock.elapsedRealtime()-startedAt}\n# video_bytes=$bestVideoBytes\n# output_bytes=${output.length()}\n# encoding_mode=$selectedMode\n# requested_target=${if(controlled)requested else 0}\n# motion_inter=$useInter\n# compact_bundles=$withBundles\n# intra_refine=$withRefine\n# intra_exact_only=$withExactOnly\n# actual_rate_feedback=$actualRateFeedback\n# retry_stop_reason=${stopReason.name.lowercase(java.util.Locale.US)}\n# mux_overhead_bytes=$muxBytes\n# selected_requested_video_kbps=$bestRequestedKbps\n# audio_quality=$a\n# audio_present=${track!=null}\n# rate_floor_policy=near80_payload85_v1\n")
      if(selectedStats!=null)report.appendText("# rate_frames=${selectedStats.frames}\n# rate_floor_frames=${selectedStats.floorFrames}\n# rate_ceiling_frames=${selectedStats.ceilingFrames}\n# rate_payload_bytes=${selectedStats.payloadBytes}\n# rate_floor_payload_bytes=${selectedStats.floorBytes}\n# rate_ceiling_payload_bytes=${selectedStats.ceilingBytes}\n# rate_flags=${selectedStats.flags}\n# rate_q_min=${selectedStats.minQ}\n# rate_q_max=${selectedStats.maxQ}\n")
      for(entry in passHistory)report.appendText(entry.footer(bestPass))
      check(report.renameTo(File(work,"profile.csv"))){"Cannot finalize profile"}
@@ -277,12 +277,13 @@ class MainActivity : Activity() {
       "\nObserved output at or near the rate floor for this source/configuration (not a guaranteed minimum)." else ""
     val elapsed=(android.os.SystemClock.elapsedRealtime()-startedAt)/1000
     val timing=String.format(java.util.Locale.US,"\nTime: %d:%02d | Passes: %d/%d | Selected: %d",elapsed/60,elapsed%60,attempts,maxPasses,bestPass)
+    val frameInfo=String.format(java.util.Locale.US,"\nFrame accounting: samples %d | decoded %d | YUV %d | source estimate ~%d | output estimate ~%d",decoded.extractorSamples,decoded.decodedImages,decoded.frames,decoded.sourceExpectedFrames,decoded.outputExpectedFrames)
     val historyInfo=if(controlled)passHistory.joinToString(separator=""){it.summary(bestPass,seconds)} else ""
     val interInfo=if(useInter) "\nInter DCT (test): $bestInterBlocks blocks | AC: $bestInterAC\nMotion residual: $bestInterMotion blocks" else ""
     val bundleInfo=if(withBundles)"\nBundle compression (test): ON" else ""
     val refineInfo=if(withRefine)"\nIntra AC refinement (Exact IDCT + pruning): ON" else if(withExactOnly)"\nExact IDCT only (no AC pruning): ON" else ""
     val feedbackInfo=if(actualRateFeedback)"\nActual-size rate feedback (test): ON" else ""
-    "Conversion complete: $details$targetInfo$warning$rateInfo$measuredLimit$timing$historyInfo$interInfo$bundleInfo$refineInfo$feedbackInfo"
+    "Conversion complete: $details$targetInfo$warning$rateInfo$measuredLimit$timing$frameInfo$historyInfo$interInfo$bundleInfo$refineInfo$feedbackInfo"
    } catch(e:CancellationException){"Conversion cancelled"} catch(e:Exception){"Conversion failed: ${e.message}"} catch(e:LinkageError){"Native library unavailable: ${e.message}"}
    finally { if(result==null)dir?.deleteRecursively() }
    val completed=result
