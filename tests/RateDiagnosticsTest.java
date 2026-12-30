@@ -16,8 +16,15 @@ public class RateDiagnosticsTest {
         check(stats(90,0,9000,0,1,0,98).flags==1);
         check(stats(90,0,8999,0,0,0,98).flags==0);
         check(stats(89,0,9000,0,0,0,98).flags==0);
+        final RateDiagnostics.Stats nearFloor=stats(80,0,8500,0,4,0,56);
+        check(nearFloor.flags==4);
+        check(stats(80,0,8499,0,0,0,56).flags==0);
+        check(stats(79,0,8500,0,0,0,56).flags==0);
+        try {stats(80,0,8500,0,0,0,56);throw new AssertionError();} catch(IllegalArgumentException expected){}
         try {stats(90,0,9000,0,0,0,98);throw new AssertionError();} catch(IllegalArgumentException expected){}
         check(decide(1,.56,5000,9000,20000,floor).reason==RateDiagnostics.Stop.FLOOR_SATURATED);
+        check(decide(1,.56,5000,9000,20000,nearFloor).reason==RateDiagnostics.Stop.NEAR_FLOOR_SATURATED);
+        check(decide(1,.56,20000,9000,20000,nearFloor).reason==RateDiagnostics.Stop.RETRY);
         check(decide(1,.56,20000,9000,20000,floor).reason==RateDiagnostics.Stop.RETRY);
         check(decide(1,.56,20000,9000,20000,ceiling).reason==RateDiagnostics.Stop.CEILING_SATURATED);
         check(decide(1,.56,5000,9000,20000,ceiling).reason==RateDiagnostics.Stop.RETRY);
