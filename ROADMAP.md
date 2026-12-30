@@ -230,3 +230,12 @@ M2.4.5 (28 Desember 2026): opt-in Exact IDCT-only mode isolates the already exis
 - [ ] User to verify this exact exported file in GTA V; explicitly check visual artifacts, audio playback, stereo and A/V sync.
 - [ ] Repeat with a materially different source (different motion/detail/scene complexity) and compare whether early-stop threshold remains appropriate.
 - [ ] Only after these gates, consider merging to main. No default changes, signed release or promotion of experimental modes yet.
+
+
+### M2.4.6 validation update — 30 Desember 2026
+
+- [x] User tested the exact 60.28 MB output in GTA V: visual playback normal.
+- [x] User reports audio playback normal for the same output.
+- [ ] Explicit A/V synchronization and stereo-channel integrity check (not separately reported).
+- [ ] Repeat with a materially different source (different motion/detail/scene complexity) to validate the near-floor threshold.
+- [ ] Only after the above gates, consider merge to main. No default changes or release yet.
