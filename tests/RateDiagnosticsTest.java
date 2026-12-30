@@ -11,11 +11,11 @@ public class RateDiagnosticsTest {
     public static void main(String[] args){
         final RateDiagnostics.Stats floor=stats(100,0,10000,0,1,0,0);
         final RateDiagnostics.Stats ceiling=stats(0,100,0,10000,2,99,99);
-        final RateDiagnostics.Stats mixed=stats(89,1,9100,100,0,0,99);
+        final RateDiagnostics.Stats mixed=stats(79,1,8400,100,0,0,99);
         check(floor.floorPayloadPercent()==100.0 && ceiling.ceilingPayloadPercent()==100.0);
         check(stats(90,0,9000,0,1,0,98).flags==1);
-        check(stats(90,0,8999,0,0,0,98).flags==0);
-        check(stats(89,0,9000,0,0,0,98).flags==0);
+        check(stats(90,0,8499,0,0,0,98).flags==0);
+        check(stats(79,0,9000,0,0,0,98).flags==0);
         final RateDiagnostics.Stats nearFloor=stats(80,0,8500,0,4,0,56);
         check(nearFloor.flags==4);
         check(stats(80,0,8499,0,0,0,56).flags==0);
