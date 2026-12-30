@@ -65,7 +65,7 @@ class MainActivity : Activity() {
     override fun onStartTrackingTouch(b:SeekBar?){}; override fun onStopTrackingTouch(b:SeekBar?){}
    }) }
   }
-  label("Bink Converter — M2.4.5 preview")
+  label("Bink Converter — M2.4.6 preview")
   pick=button("Select MP4") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type="video/mp4"; addCategory(Intent.CATEGORY_OPENABLE) },101) }
   label("Output FPS (1–60)")
   fps=EditText(this).apply { inputType=2; setText("30"); panel.addView(this) }
@@ -265,6 +265,7 @@ class MainActivity : Activity() {
      !controlled || bestError<=RateDiagnostics.TOLERANCE -> ""
      stopReason==RateDiagnostics.Stop.SINGLE_PASS_LIMIT -> "\nTarget not reached (8% tolerance). Single pass selected; no retry."
      stopReason==RateDiagnostics.Stop.FLOOR_SATURATED -> "\nTarget not reached; rate floor saturated. Retry skipped. Try a higher target or lower output FPS."
+     stopReason==RateDiagnostics.Stop.NEAR_FLOOR_SATURATED -> "\nTarget not reached; encoder is near its observed rate floor. Retry skipped to avoid an unproductive pass. Try a higher target or lower output FPS."
      stopReason==RateDiagnostics.Stop.CEILING_SATURATED -> "\nTarget not reached; rate ceiling saturated. Retry skipped. Try a lower target."
      stopReason==RateDiagnostics.Stop.VIDEO_BUDGET_TOO_SMALL -> "\nTarget not reached; measured audio/mux overhead leaves insufficient video budget. Retry skipped."
      stopReason==RateDiagnostics.Stop.RATE_UNCHANGED -> "\nTarget not reached; corrected bitrate cannot change. Retry skipped."
@@ -272,8 +273,8 @@ class MainActivity : Activity() {
     }
     val rateInfo=if(selectedStats!=null)String.format(java.util.Locale.US,"\nRate q: %d–%d | q0: %d/%d frames (%.1f%% payload) | q99: %d/%d (%.1f%% payload)\nVideo-only: %.2f MB | Audio/mux overhead: %.2f MB",
       selectedStats.minQ,selectedStats.maxQ,selectedStats.floorFrames,selectedStats.frames,selectedStats.floorPayloadPercent(),selectedStats.ceilingFrames,selectedStats.frames,selectedStats.ceilingPayloadPercent(),bestVideoBytes/1000000.0,muxBytes/1000000.0) else ""
-    val measuredLimit=if(controlled && bestError>RateDiagnostics.TOLERANCE && selectedStats!=null && selectedStats.floorFrames==selectedStats.frames && (if(selectedMode==1)bestVideoBytes else output.length())>bytesRequested)
-      "\nObserved output at rate floor (not a guaranteed minimum)." else ""
+    val measuredLimit=if(controlled && bestError>RateDiagnostics.TOLERANCE && selectedStats!=null && (selectedStats.flags and 5)!=0 && (if(selectedMode==1)bestVideoBytes else output.length())>bytesRequested)
+      "\nObserved output at or near the rate floor for this source/configuration (not a guaranteed minimum)." else ""
     val elapsed=(android.os.SystemClock.elapsedRealtime()-startedAt)/1000
     val timing=String.format(java.util.Locale.US,"\nTime: %d:%02d | Passes: %d/%d | Selected: %d",elapsed/60,elapsed%60,attempts,maxPasses,bestPass)
     val historyInfo=if(controlled)passHistory.joinToString(separator=""){it.summary(bestPass,seconds)} else ""
