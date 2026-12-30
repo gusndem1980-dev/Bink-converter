@@ -1,3 +1,10 @@
+
+
+## M2.4.5 — 20 Mbps floor diagnostic (30 Desember 2026)
+
+Latest handset test with Exact IDCT-only ON: Android CI #49 SUCCESS; user reports GTA V in-game normal. CSV confirms target request 20,000 kbps, selected pass 2 requested 10,000 kbps after retry, 1920×1080/60 fps/14.9 s/894 frames. Final BIK 59.014 MB, video 31,280.2 kbps, +56.40%, 5:07 total. Pass 2 reached q0 on all 894 frames (100%) and rate_flags=1. Exact-only was active; AC pruning counters zero. This confirms the tested encoder quantizer floor is still far above 20 Mbps for this source; Exact IDCT-only did not lower it. GTA playback reported normal. Separate stereo listening/A-V sync verification remains unconfirmed. See TEST_RESULTS.md.
+
+**Next engineering gate:** inspect rate-control floor detection and retry policy (avoid spending a second pass at a lower nominal bitrate when pass 1 already indicates most/all frames are at q0); make a clear infeasible-target warning with measured minimum/floor estimate. Do not change quantization bounds, silently lower resolution/FPS, or promote experimental flags. Then test an alternative source with materially different motion/detail before any codec syntax/representation optimization.
 # CURRENT CHECKPOINT — 30 Desember 2026
 
 **M2.4.5 Exact IDCT-only handset test:** Android CI #49 SUCCESS; tester reports GTA V playback normal. Uploaded CSV validates Exact IDCT-only ON, AC refinement OFF, zero pruning counters, one pass within target-size tolerance. Output 73.097768 MB (decimal) for 75 MB target (−2.53631%), 175.213 s total. See TEST_RESULTS.md for full metrics and comparison. Dedicated audio listening/stereo/synchronization observations remain unconfirmed; do not infer them solely from `audio_present=true`.
