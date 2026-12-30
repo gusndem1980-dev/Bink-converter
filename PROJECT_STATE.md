@@ -1,3 +1,10 @@
+# M2.4.6 CURRENT CHECKPOINT — 30 Desember 2026
+
+**CI #70 SUCCESS** on `feat/m2.4.6-rate-floor-detection`; rate diagnostics, conversion/export display, isolated intra-mode tests, Android debug assemble and artifact upload all passed. [Workflow run](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52752804883).
+
+**Handset CSV result:** 1920×1080, 60 fps, 14.9 s, 894 frames; 20,000 kbps target; Exact IDCT-only ON, AC refinement OFF, Bundle ON, Motion OFF, Actual-size Feedback ON, Auto retry, profiling ON, audio present Q100. Near-floor policy triggered on pass 1: 717/894 frames at q0 (80.11%) and 51,668,260/59,519,204 payload bytes (86.81%). Retry stopped as `near_floor_saturated`; one pass. BIK 60,277,868 bytes (60.28 MB decimal), video 59,522,828 bytes, 31,996.1 kbps, +59.79% vs 20 Mbps request; elapsed 162.932 s (2:43). This validates early-stop behavior, **not** bitrate-target achievement. User has not yet reported GTA V playback for this exact output; audio presence in CSV does not prove listening/sync.
+
+**Next gate:** user must test this exact exported BIK in GTA V for visual playback and separately check audio/sync. If pass, test a materially different source to validate the 80%/85% heuristic. Keep feature opt-in; do not merge/release or change defaults yet.
 
 
 ## M2.4.5 — 20 Mbps floor diagnostic (30 Desember 2026)
