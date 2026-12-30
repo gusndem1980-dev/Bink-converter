@@ -62,7 +62,9 @@ def check(path):
             frames,floor,ceil,payload,fbytes,cbytes = [n(k) for k in ("rate_frames","rate_floor_frames","rate_ceiling_frames","rate_payload_bytes","rate_floor_payload_bytes","rate_ceiling_payload_bytes")]
             assert 0 <= floor+ceil <= frames and 0 <= fbytes+cbytes <= payload
             assert payload+44+4*(frames+1)==n("video_bytes")
-            flags = (1 if floor*10>=frames*9 and fbytes*10>=payload*9 else 0) | (2 if ceil*10>=frames*9 and cbytes*10>=payload*9 else 0)
+            floor_flag = 1 if floor*10>=frames*9 and fbytes*10>=payload*9 else 0
+            near_floor_flag = 4 if floor_flag == 0 and floor*5>=frames*4 and fbytes*100>=payload*85 else 0
+            flags = floor_flag | near_floor_flag | (2 if ceil*10>=frames*9 and cbytes*10>=payload*9 else 0)
             assert n("rate_flags")==flags
             if p == selected:
                 for k in ("rate_frames","rate_floor_frames","rate_ceiling_frames","rate_payload_bytes","rate_floor_payload_bytes","rate_ceiling_payload_bytes","rate_flags","rate_q_min","rate_q_max"):
