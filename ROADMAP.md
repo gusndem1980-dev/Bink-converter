@@ -220,3 +220,13 @@ M2.4.5 (28 Desember 2026): opt-in Exact IDCT-only mode isolates the already exis
 - [ ] M2.4.6: improve floor detection/retry policy. Avoid a second pass at a lower nominal target after evidence indicates q0 saturation; expose a measured minimum bitrate/target-infeasible warning rather than claim target success.
 - [ ] Validate the revised decision policy with pass-1 floor proportions and a second materially different source; do not alter quantization/error bounds, resolution or FPS implicitly.
 - [ ] Continue codec-compatible representation research only with decoder exactness and GTA visual QA. Explicit audio/stereo/sync test remains pending.
+
+
+## M2.4.6 — Near-Floor early-stop gate (30 Desember 2026)
+
+- [x] Android CI #70: policy tests, conversion/export display tests, isolated intra-mode tests, Android debug build and artifact upload passed.
+- [x] Handset CSV confirms near-floor flag=4 at 717/894 q0 frames (80.11%) and 86.81% q0 payload; retry stopped after one pass.
+- [x] Observed 2:43 vs prior two-pass 5:07 on this source; output 60.28 MB / 31,996 kbps for 20 Mbps request (+59.79%). Do not claim target achievement.
+- [ ] User to verify this exact exported file in GTA V; explicitly check visual artifacts, audio playback, stereo and A/V sync.
+- [ ] Repeat with a materially different source (different motion/detail/scene complexity) and compare whether early-stop threshold remains appropriate.
+- [ ] Only after these gates, consider merging to main. No default changes, signed release or promotion of experimental modes yet.
