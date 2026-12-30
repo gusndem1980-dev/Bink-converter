@@ -348,3 +348,10 @@ Android CI #49 SUCCESS (see [run](https://github.com/gusndem1980-dev/Bink-conver
 ### M2.4.6 GTA V playback addendum (30 Desember 2026)
 
 For the exact handset output described above (60.28 MB; 1080p60; near-floor stop after one pass), user reports **GTA V visual playback normal and audio normal**. Mark basic in-game visual and audio playback PASS for this sample. Explicit A/V synchronization and stereo-channel integrity were not separately reported and remain unverified. This result does not establish general compatibility across sources/devices. Alternate-source heuristic validation remains pending.
+
+
+### M2.4.6 two-pass sample — GTA V playback and near-floor boundary (30 Desember 2026)
+
+User reports the selected BIK from this CSV run plays normally in GTA V: visual normal and audio normal. Profile metadata: selected pass 2; attempted passes 2; total 317,604 ms (5:17); output 42,616,804 bytes (42.62 MB); video 41,287,148 bytes; target 20,000 kbps; actual deviation +12.4735%; requested video bitrate on selected pass 16,155 kbps. Pass 1: 720/881 q0 frames (81.73%), q0 payload 35,617,724/42,319,484 bytes (84.16%), rate flags 0, decision retry. Pass 2: 809/881 q0 frames (91.83%), q0 payload 38,445,164/41,283,576 bytes (93.12%), rate flags 1, decision max_passes. Current 85% near-floor payload threshold narrowly misses pass 1; this run does not trigger early stop.
+
+**Frame-count discrepancy to investigate:** ffprobe on the uploaded source MP4 reports 893 decoded frames, 1920×1080, 60 fps, 14.883333 s. The app profile reports 881 frames passed to native encoding. This is not yet proof of frame loss because Android MediaExtractor duration/timestamps and decoder output count have not been captured in the profile. Add diagnostics before changing decode behavior. User's normal in-game playback is a visual/audio pass but does not establish exact frame-count preservation or A/V sync.
