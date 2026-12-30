@@ -114,3 +114,8 @@ M2.4.5 (28 Desember 2026): opt-in Exact IDCT-only mode isolates the already exis
 ## M2.4.5 checkpoint note — 30 Desember 2026
 
 The primary 1080p60, 75 MB handset sample passed GTA V playback per tester report and met target-size tolerance. This does not close the broader compatibility/quality issues: audio listening, stereo channel integrity and A/V sync were not separately reported; source/device coverage remains limited; target bitrate floor behavior needs the planned 20 Mbps Exact IDCT-only diagnostic. Keep Exact IDCT-only opt-in and retain legacy/combined paths. No new confirmed defect was identified from this CSV.
+
+
+## M2.4.5 — Confirmed bitrate-floor observation (30 Desember 2026)
+
+For the tested 1080p60, 14.9 s source, a 20,000 kbps request with Bundle ON and Exact IDCT-only ON ended at 31,280.2 kbps (+56.40%). Selected pass 2 had q0 for all 894 frames and rate_flags=1; pass 1 had 717/894 q0 frames and retry chose 10,000 kbps, which did not help. This is a source/configuration-specific encoder floor observation, not a universal BIK limit. Avoid futile retry when floor is established; show measured infeasibility. Do not lower quality bounds or silently alter FPS/resolution. GTA V playback reported normal; explicit stereo/audio-sync test remains outstanding.
