@@ -239,3 +239,13 @@ M2.4.5 (28 Desember 2026): opt-in Exact IDCT-only mode isolates the already exis
 - [ ] Explicit A/V synchronization and stereo-channel integrity check (not separately reported).
 - [ ] Repeat with a materially different source (different motion/detail/scene complexity) to validate the near-floor threshold.
 - [ ] Only after the above gates, consider merge to main. No default changes or release yet.
+
+
+### M2.4.6 two-pass sample update — 30 Desember 2026
+
+- [x] User reports selected BIK playback in GTA V is visually normal and audio is normal.
+- [x] CSV confirms pass 1 at 81.73% q0 frames and 84.16% q0 payload; current 85% threshold correctly did not stop retry; pass 2 reached 91.83% / 93.12% q0.
+- [ ] Investigate frame count: source ffprobe reports 893 frames; CSV reports 881 frames. Capture Android track duration, decoded output frame count, first/last PTS and encoder input frame count before deciding whether there is a real discrepancy.
+- [ ] After frame accounting is understood, evaluate whether 83% q0 payload is a safe experimental threshold. Do not change the stable threshold solely from this one boundary sample.
+- [ ] Explicit A/V sync and stereo-channel check remain optional additional validation; user reports basic audio normal.
+- [ ] Merge/release only after the above diagnostics and alternate-source tests.
