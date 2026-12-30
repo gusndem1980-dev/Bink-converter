@@ -288,3 +288,13 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - Android CI #70 SUCCESS: policy, conversion/export display, isolated intra-mode tests, debug APK build and artifact upload all passed.
 - Handset CSV: 1080p60/14.9 s, 20 Mbps request; near-floor triggered at 717/894 q0 frames and 86.81% q0 payload; one pass, 60.28 MB output, 31,996 kbps, +59.79%, 2:43. It avoids an unproductive retry but does not meet the requested bitrate.
 - Exact output's GTA V playback, separate audio/sync and alternate-source validation are pending. Experimental feature remains opt-in; no merge or release yet.
+
+
+## M2.4.7 Preview — Frame accounting diagnostics (30 Desember 2026)
+
+- Added extractor sample, MediaCodec output image, YUV spool frame, source duration/FPS, first/last PTS, and duration-based expected frame estimates.
+- Added frame accounting summary to conversion result and metadata to profile CSV.
+- Added pure-Java frame estimate tests to Android CI.
+- No encoder, rate-control threshold, frame scheduling, or audio behavior changes.
+- Android CI #89 SUCCESS; debug artifact uploaded.
+- Device validation with the 893-vs-881 source sample is pending.

@@ -136,3 +136,8 @@ The exact 60.28 MB near-floor handset output has now been tested in GTA V; user 
 A second CSV run narrowly missed the 85% near-floor payload threshold on pass 1 (84.16%, with 81.73% q0 frames), causing a retry; pass 2 reached the confirmed floor. User reports the selected BIK plays normally in GTA V, visual and audio. Do not lower the threshold yet; collect more evidence and evaluate false early-stop risk.
 
 The uploaded MP4 reports 893 frames via ffprobe (60 fps, 14.883333 s), while this run's profile records 881 encoded frames. Android MediaExtractor track duration, decoder output timestamps/count and native encoder frame count are not all captured together, so the cause is unknown. This is a diagnostic gap, not a confirmed defect. M2.4.7 should add frame-accounting metadata before altering decode behavior.
+
+
+## M2.4.7 — Frame accounting diagnostic pending device validation (30 Desember 2026)
+
+The source MP4's ffprobe result reports 893 frames at 60 fps over 14.883333 s, while the earlier M2.4.6 profile recorded 881 frames. Cause remains unknown. M2.4.7 records extractor samples, MediaCodec output frames, YUV output frames, source track duration/FPS, and PTS boundaries to isolate the stage. This release does not change frame scheduling or encoding behavior. Wait for device CSV before treating this as a frame-loss defect or changing the near-floor 85% threshold.

@@ -249,3 +249,15 @@ M2.4.5 (28 Desember 2026): opt-in Exact IDCT-only mode isolates the already exis
 - [ ] After frame accounting is understood, evaluate whether 83% q0 payload is a safe experimental threshold. Do not change the stable threshold solely from this one boundary sample.
 - [ ] Explicit A/V sync and stereo-channel check remain optional additional validation; user reports basic audio normal.
 - [ ] Merge/release only after the above diagnostics and alternate-source tests.
+
+
+## M2.4.7 — Frame accounting diagnostics
+
+- [x] Add extractor sample count, MediaCodec output frame count, YUV output frame count, source track duration/FPS, first/last PTS, and expected frame estimates.
+- [x] Display frame accounting after conversion and export the same values in CSV metadata.
+- [x] Add Java tests for 893-frame and 881-frame duration estimates and invalid inputs.
+- [x] Android CI #89 SUCCESS; debug artifact uploaded.
+- [ ] Install M2.4.7 on handset and rerun the same MP4 with identical encoding settings and CSV profiling enabled.
+- [ ] Compare extractor samples vs MediaCodec images vs YUV frames vs native encoder frames; explain the 12-frame discrepancy.
+- [ ] Only after frame accounting is understood, test a candidate 83% near-floor payload threshold separately; keep current 85% policy unchanged meanwhile.
+- [ ] Re-run GTA V visual/audio validation if the output differs.
