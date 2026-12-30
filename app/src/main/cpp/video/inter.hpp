@@ -1,5 +1,5 @@
-#include <atomic>
 #pragma once
+#include <atomic>
 #include "reconstruct.hpp"
 inline bool interMode=false;
 // Explicit, opt-in Android/CLI residual experiment. Does not enable legacy DC-first or motion-search paths.
@@ -42,7 +42,7 @@ inline bool interAC(const std::array<uint8_t,64>& src,const std::array<uint8_t,6
  if(costCap<=24)return false;
  static const auto basis=[](){std::array<std::array<double,64>,64> b{};for(int k=0;k<64;k++){int u=scanD[k]%8,v=scanD[k]/8;for(int y=0;y<8;y++)for(int x=0;x<8;x++)b[k][y*8+x]=std::cos((2*x+1)*u*3.141592653589793/16)/std::cos(u*3.141592653589793/16)*std::cos((2*y+1)*v*3.141592653589793/16)/std::cos(v*3.141592653589793/16);}return b;}();
  static const auto norm=[](){std::array<double,64> n{};for(int k=0;k<64;k++)for(double v:basis[k])n[k]+=v*v;return n;}();
- double coeff[64]{};if(std::getenv("BINK_FAST_DCT")){fastForward([&](int i){return int(src[i])-ref[i];},coeff);for(int k=0;k<64;k++)coeff[k]*=524288/norm[k];}else{for(int k=0;k<64;k++){for(int i=0;i<64;i++)coeff[k]+=(int(src[i])-ref[i])*basis[k][i];coeff[k]*=524288/norm[k];}}
+ double coeff[64]{};if(fastDctEnabled()){fastForward([&](int i){return int(src[i])-ref[i];},coeff);for(int k=0;k<64;k++)coeff[k]*=524288/norm[k];}else{for(int k=0;k<64;k++){for(int i=0;i<64;i++)coeff[k]+=(int(src[i])-ref[i])*basis[k][i];coeff[k]*=524288/norm[k];}}
  unsigned best=costCap;DctLow chosen{};std::array<uint8_t,64> chosenR{};
  const unsigned trials=coarseFirst?(maxQuant+2)/3+1:maxQuant+1;
  for(unsigned attempt=0;attempt<trials;attempt++){const unsigned qi=coarseFirst?unsigned(std::max(0,int(maxQuant)-3*int(attempt))):attempt;d={};d.quant=qi;std::array<int,64> c{},t{};for(int k=0;k<64;k++){int q=int(std::lround(coeff[k]/interQ[qi][k]));if(!k){d.dc=q;}else d.ac[k-1]=q;c[scanD[k]]=floorShift(int64_t(q)*interQ[qi][k],11);}if(std::abs(d.dc)>1023)continue;

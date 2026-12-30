@@ -37,12 +37,15 @@ int main(int argc,char** argv){
  };
  assert(encode("actual-bundle-kbps=1000","legacy")==0);
  assert(!intraRefineMode&&!intraExactOnlyMode);
+ const unsigned firstLegacyQ0=quantUsed[0].load();
+ assert(firstLegacyQ0>0);
  assert(encode("actual-refine-bundle-kbps=1000","combined")==0);
  assert(intraRefineMode&&!intraExactOnlyMode);
  assert(encode("actual-exact-bundle-kbps=1000","exact")==0);
  assert(!intraRefineMode&&intraExactOnlyMode);
  assert(encode("actual-bundle-kbps=1000","legacy-reset")==0);
  assert(!intraRefineMode&&!intraExactOnlyMode);
+ assert(quantUsed[0].load()==firstLegacyQ0);
  assert(readAll(dir/"legacy.bik")==readAll(dir/"legacy-reset.bik"));
  assert(encode("actual-refine-bundle-kbps=1000","combined-reset")==0);
  assert(intraRefineMode&&!intraExactOnlyMode);

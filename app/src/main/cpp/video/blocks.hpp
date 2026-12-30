@@ -1,6 +1,6 @@
+#pragma once
 #include <future>
 #include <atomic>
-#pragma once
 #include "bitstream.hpp"
 #include "profile.hpp"
 #include "bundle.hpp"
@@ -99,6 +99,10 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
  if(recon)*recon=p;
  unsigned bw=w/8, n=countbits(bw+511), c=countbits(bw*64+511);
  const int maxDiff=int(maxError),maxSq=int(64*maxMse);
+ const bool envInterAC=std::getenv("BINK_INTER_AC")!=nullptr;
+ const int envInterRadius=std::getenv("BINK_INTER_MOTION")?4:0;
+ const bool envFastMotion=std::getenv("BINK_FAST_MOTION")!=nullptr;
+ const bool envSimd=std::getenv("BINK_NEON")!=nullptr || std::getenv("BINK_SIMD")!=nullptr;
  // Bundle headers are emitted after block collection; block selection is unchanged.
  std::vector<Pixels> rowTypes,rowColors,rowPatterns,rowX,rowY,rowRuns,rowFlags;
  std::vector<std::vector<DctLow>> rowDct,rowInter;
@@ -169,15 +173,15 @@ inline void plane(BitWriter& out,const Pixels& p,unsigned w,unsigned h,const Pix
         ++interBlocks;if(hasAC)++interACBlocks;if(bx||by)++interMotionBlocks;++interQuantUsed[d.quant];continue;
        }
       }
-      if(interMode && !interPreviewMode && temporalMode && dctMode && prev && recon && y+8<=h && std::getenv("BINK_INTER_AC")){
+      if(interMode && !interPreviewMode && temporalMode && dctMode && prev && recon && y+8<=h && envInterAC){
        std::array<uint8_t,64> ref{},r{},bestR{};
        DctLow d{},bestD{};unsigned limit=std::min(512u,cost[0]+4);if(intraOK)limit=std::min(limit,dctCost(candidate));
        int bx=0,by=0;bool selected=false;
-       int radius=std::getenv("BINK_INTER_MOTION")?4:0;
+       int radius=envInterRadius;
        int sxBest=0,syBest=0;long bestSad=1000000000;
-       const bool fastMotion=std::getenv("BINK_FAST_MOTION")!=nullptr;
+       const bool fastMotion=envFastMotion;
        bool visited[9][9]{};
-       const bool simd=std::getenv("BINK_NEON")!=nullptr || std::getenv("BINK_SIMD")!=nullptr;
+       const bool simd=envSimd;
        auto evaluate=[&](int dx,int dy){
         if(std::abs(dx)>radius||std::abs(dy)>radius||visited[dy+4][dx+4])return;
         visited[dy+4][dx+4]=true;

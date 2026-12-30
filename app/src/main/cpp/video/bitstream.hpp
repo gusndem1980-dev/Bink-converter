@@ -8,7 +8,16 @@ class BitWriter {
 public:
  void put(uint32_t value,unsigned n){
   if(n>32 || (n<32 && (value>>n))) throw std::invalid_argument("invalid bit field");
-  for(unsigned i=0;i<n;++i){if(bits_%8==0)data_.push_back(0);data_.back()|=uint8_t(((value>>i)&1u)<<(bits_%8));++bits_;}
+  while(n>0){
+   const unsigned offset=unsigned(bits_&7);
+   if(offset==0)data_.push_back(0);
+   const unsigned chunk=n<(8-offset)?n:(8-offset);
+   const uint32_t mask=(1u<<chunk)-1u;
+   data_.back()|=uint8_t((value&mask)<<offset);
+   value>>=chunk;
+   bits_+=chunk;
+   n-=chunk;
+  }
  }
  void align32(){put(0,unsigned((32-bits_%32)%32));}
  size_t size_bits() const{return bits_;}
