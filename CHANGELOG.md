@@ -272,3 +272,10 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - Added isolated optional Exact IDCT-only mode, distinct from combined Intra AC Refinement.
 - Android CI #49 succeeded; handset 1080p60/75 MB target test completed in one pass at 73.10 MB (−2.54%), 2:55. Tester reports GTA V playback normal.
 - CSV confirms Exact IDCT-only active and all AC-pruning counters zero. No default changes; broader source and audio/sync QA remain pending.
+
+
+## M2.4.5 — 20 Mbps floor diagnostic (30 Desember 2026)
+
+- Recorded Exact IDCT-only handset test: 1080p60, 20 Mbps request, final 59.014 MB / 31,280 kbps (+56.40%), 5:07, two passes.
+- CSV shows selected pass at q0 on all 894 frames; Exact IDCT-only active and AC pruning counters zero. GTA V playback reported normal.
+- No default or quality-limit changes. Further work should improve floor detection/retry policy and test a different source.
