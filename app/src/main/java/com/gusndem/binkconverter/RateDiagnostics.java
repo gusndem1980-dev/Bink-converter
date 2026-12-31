@@ -7,21 +7,24 @@ public final class RateDiagnostics {
     private RateDiagnostics() {}
     public static final double TOLERANCE = 0.08;
     public enum Stop { NOT_CONTROLLED, WITHIN_TOLERANCE, MAX_PASSES, VIDEO_BUDGET_TOO_SMALL,
-        FLOOR_SATURATED, NEAR_FLOOR_SATURATED, CEILING_SATURATED, RATE_UNCHANGED, SINGLE_PASS_LIMIT, RETRY, RETRY_FAILED }
+        FLOOR_SATURATED, NEAR_FLOOR_SATURATED, EXPERIMENTAL_NEAR_FLOOR, CEILING_SATURATED, RATE_UNCHANGED, SINGLE_PASS_LIMIT, RETRY, RETRY_FAILED }
     public static final class Stats {
         public final long frames, floorFrames, ceilingFrames, payloadBytes, floorBytes, ceilingBytes;
         public final int flags, minQ, maxQ;
-        public Stats(long[] v) {
+        public Stats(long[] v) { this(v,false); }
+        public Stats(long[] v,boolean earlyFloor83Enabled) {
             if (v == null || v.length != 9 || v[0] <= 0 || v[0] > 1000000L || v[3] <= 0 || v[3] > 4294967295L
                     || v[1] < 0 || v[2] < 0 || v[1] > v[0] || v[2] > v[0] - v[1]
                     || v[4] < 0 || v[5] < 0 || v[4] > v[3] || v[5] > v[3] - v[4]
-                    || v[6] < 0 || v[6] > 7 || v[7] < 0 || v[8] > 99 || v[7] > v[8])
+                    || v[6] < 0 || v[6] > 15 || v[7] < 0 || v[8] > 99 || v[7] > v[8])
                 throw new IllegalArgumentException("Invalid native rate statistics");
             frames=v[0]; floorFrames=v[1]; ceilingFrames=v[2]; payloadBytes=v[3];
             floorBytes=v[4]; ceilingBytes=v[5]; flags=(int)v[6]; minQ=(int)v[7]; maxQ=(int)v[8];
             int floorFlag=(floorFrames*10>=frames*9 && floorBytes*10>=payloadBytes*9)?1:0;
             int nearFloorFlag=floorFlag==0 && floorFrames*5>=frames*4 && floorBytes*100>=payloadBytes*85?4:0;
-            int expected=floorFlag | nearFloorFlag
+            int earlyFloorFlag=earlyFloor83Enabled && floorFlag==0 && nearFloorFlag==0
+                    && floorFrames*5>=frames*4 && floorBytes*100>=payloadBytes*83?8:0;
+            int expected=floorFlag | nearFloorFlag | earlyFloorFlag
                        | (ceilingFrames*10>=frames*9 && ceilingBytes*10>=payloadBytes*9?2:0);
             if (flags!=expected || (floorFrames>0)!=(minQ==0) || (ceilingFrames>0)!=(maxQ==99)
                     || (floorFrames==0)!=(floorBytes==0) || (ceilingFrames==0)!=(ceilingBytes==0))
@@ -40,9 +43,13 @@ public final class RateDiagnostics {
     }
     public static Decision decide(boolean controlled,int pass,double error,double desiredVideoBytes,
                                   long actualVideoBytes,long minContainerBytes,int currentKbps,Stats stats) {
-        return decide(controlled,false,pass,error,desiredVideoBytes,actualVideoBytes,minContainerBytes,currentKbps,stats);
+        return decide(controlled,false,false,pass,error,desiredVideoBytes,actualVideoBytes,minContainerBytes,currentKbps,stats);
     }
     public static Decision decide(boolean controlled,boolean singlePass,int pass,double error,double desiredVideoBytes,
+                                  long actualVideoBytes,long minContainerBytes,int currentKbps,Stats stats) {
+        return decide(controlled,singlePass,false,pass,error,desiredVideoBytes,actualVideoBytes,minContainerBytes,currentKbps,stats);
+    }
+    public static Decision decide(boolean controlled,boolean singlePass,boolean earlyFloor83Enabled,int pass,double error,double desiredVideoBytes,
                                   long actualVideoBytes,long minContainerBytes,int currentKbps,Stats stats) {
         if (!controlled) return new Decision(Stop.NOT_CONTROLLED,currentKbps);
         if (error<=TOLERANCE) return new Decision(Stop.WITHIN_TOLERANCE,currentKbps);
@@ -56,6 +63,8 @@ public final class RateDiagnostics {
             return new Decision(Stop.FLOOR_SATURATED,currentKbps);
         if ((stats.flags&4)!=0 && desiredVideoBytes<actualVideoBytes)
             return new Decision(Stop.NEAR_FLOOR_SATURATED,currentKbps);
+        if (earlyFloor83Enabled && (stats.flags&8)!=0 && desiredVideoBytes<actualVideoBytes)
+            return new Decision(Stop.EXPERIMENTAL_NEAR_FLOOR,currentKbps);
         if ((stats.flags&2)!=0 && desiredVideoBytes>actualVideoBytes)
             return new Decision(Stop.CEILING_SATURATED,currentKbps);
         double factor=clamp(Math.pow(clamp(desiredVideoBytes/actualVideoBytes,0.25,4.0),1.5),0.5,2.0);
