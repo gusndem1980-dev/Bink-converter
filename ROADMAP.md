@@ -274,3 +274,15 @@ M2.4.5 (28 Desember 2026): opt-in Exact IDCT-only mode isolates the already exis
 - [ ] Confirm extractor 880 / MediaCodec 880 / YUV 880 / native 880.
 - [ ] Test visual and audio playback in GTA V.
 - [ ] Only after device validation, decide whether to merge the correction branch.
+
+
+## Final-frame padding correction — completed (31 Desember 2026)
+
+- [x] Diagnose phantom final frame in M2.4.7 profile.
+- [x] Round duration estimates to nearest frame and pad only to target count.
+- [x] Add regression tests and pass Android CI #96.
+- [x] Rerun same source MP4 on handset: extractor 880 / MediaCodec 880 / YUV 880 / native encoder 880.
+- [x] Confirm frame indices 0–879 and all Y/U/V planes are present.
+- [x] User confirms GTA V playback smooth/normal, audio/visual normal.
+- [x] Mark one-frame final-padding issue resolved.
+- [ ] Continue rate-control precision work separately; current second pass improves deviation +15.40% to +12.60% but still does not meet the 20,000 kbps target.

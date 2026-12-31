@@ -146,3 +146,12 @@ The source MP4's ffprobe result reports 893 frames at 60 fps over 14.883333 s, w
 ## One-frame final-padding issue — fix built, device test pending (31 Desember 2026)
 
 M2.4.7 profile showed 880 samples read and 880 decoded images, but 881 YUV/native frames. Root cause was duration estimate rounding upward from 14.667 s × 60 fps = 880.02 and final padding treating duration as an inclusive timestamp. Correction rounds to nearest frame and pads to that count. CI #96 passes. Await same-source handset CSV and GTA V visual/audio test before declaring resolved.
+
+
+## Resolved: phantom final frame from rounded track duration — 31 Desember 2026
+
+The previous 14,667,000 us / 60 fps case wrote 881 YUV/native frames from 880 decoded images. The fix now writes exactly 880 frames. Follow-up handset CSV confirms extractor 880, MediaCodec 880, YUV 880, native encoder 880, frame indices 0–879, all Y/U/V planes present; user confirms GTA V playback is normal. No known remaining issue for this specific frame-padding defect.
+
+## Still open: target bitrate/size precision
+
+The tested 20,000 kbps request required two passes. Pass 2 used 16,132 kbps and improved deviation from +15.40% to +12.60%, but max passes was reached and the requested target remained unmet. Best completed output was retained. Continue as a separate rate-control investigation; do not conflate it with frame accounting.

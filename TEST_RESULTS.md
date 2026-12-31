@@ -369,3 +369,12 @@ The build adds diagnostics only: extractor sample count, MediaCodec decoded-imag
 M2.4.7 CSV confirms: track duration 14,667,000 us; 60 fps; extractor samples 880; MediaCodec output images 880; YUV frames 881; native encoder frames 881; first PTS 0; last PTS 14,650,000 us. This isolates the discrepancy to the final-frame padding stage. The previous ceil-based estimate produced 881 from a rounded duration of 14.667 s, while the actual decoded frame count was 880. The decoder's end-time comparison then added one extra copy of the last frame.
 
 Fix: estimate nearest frame count and pad only until that target. Tests cover 14.667 s at 60 fps => 880 frames, 14.883333 s at 60 fps => 893 frames, and 14.667 s at 30 fps => 440 frames. CI #96 SUCCESS (frame accounting, rate policy, display state, intra mode, Android assemble and artifact upload). [Workflow #96](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52949467903). Device retest pending.
+
+
+## M2.4.7 final-frame fix — handset validation passed (31 Desember 2026)
+
+Same MP4 rerun after patch. CSV metadata: duration 14,667,000 us; source FPS 60; requested output FPS 60; source expected estimate 880; output expected estimate 880; extractor samples 880; MediaCodec output frames 880; YUV frames written 880; native encoder frames 880; first PTS 0; last PTS 14,650,000 us. Distinct encoded frame indices are 0 through 879 and each frame has Y, U, and V plane records. No phantom final frame remains.
+
+User-reported GTA V playback: normal/smooth; no reported visual or audio defect.
+
+Rate profile: 2 passes. Pass 1: requested 20,000 kbps, deviation +15.4012%, decision retry. Pass 2: adjusted requested video bitrate 16,132 kbps, video bytes 41,285,488, output bytes 42,614,748, deviation +12.5968%, decision max_passes; best completed output retained. Audio present; mux/audio overhead 1,329,260 bytes. Requested target remains unmet, but this is a separate rate-control precision limitation, not a frame-count or playback failure.

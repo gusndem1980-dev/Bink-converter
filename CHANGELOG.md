@@ -307,3 +307,12 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - Added regression tests for 14.667 s at 60 fps (880 frames) and 30 fps (440 frames), plus 14.883333 s at 60 fps (893 frames).
 - No encoder, rate-control threshold, or audio behavior changes.
 - Android CI #96 SUCCESS; device validation pending.
+
+
+## M2.4.7 preview — final-frame fix device-validated (31 Desember 2026)
+
+- Corrected duration-based frame rounding and final-frame padding.
+- Regression test and Android CI #96 passed.
+- Handset CSV confirms exact 880-frame accounting across extractor, MediaCodec, YUV spool, and native encoder.
+- GTA V playback confirmed normal/smooth; no reported audio or visual defect.
+- Remaining limitation: target bitrate/size precision; two-pass retry improved deviation to +12.60% but did not reach the 20,000 kbps request.

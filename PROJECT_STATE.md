@@ -209,3 +209,12 @@ User's M2.4.7 CSV shows source track duration 14,667,000 us, source FPS 60, outp
 Correction branch `fix/m2.4.7-final-frame-rounding`: frame count estimate now rounds to nearest frame, and final padding writes only until the computed target frame count. The decoder also rejects timestamps that already exceed the expected count instead of silently appending more. Encoder, rate-control policy, and audio path remain unchanged. CI #96 SUCCESS; debug artifact available at [Actions #96](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52949467903).
 
 **Next test:** install the #96 debug APK and repeat the same MP4 at 60 fps with profiling enabled. Expected frame accounting for this file: extractor 880, MediaCodec 880, YUV 880, native encoder 880. Check GTA V playback visual/audio afterward. Do not merge until device confirmation.
+
+
+## Device validation passed — final-frame fix confirmed (31 Desember 2026)
+
+The same source MP4 was rerun with the M2.4.7 frame-rounding correction. CSV confirms source track duration 14,667,000 us; source/output 60 fps; expected output 880; extractor samples 880; MediaCodec output images 880; YUV frames written 880; native encoder frames 880; first PTS 0; last PTS 14,650,000 us. Frame indices are 0–879 with all three Y/U/V planes present. User confirmed GTA V playback is smooth/normal. The one-frame padding issue is now fixed and device-validated.
+
+Rate-control result: two passes; pass 1 deviation +15.40%; pass 2 selected at adjusted 16,132 kbps, deviation +12.60% against 20,000 kbps request. Target was not reached within configured max passes; best completed output retained. Output 42,614,748 bytes (video 41,285,488 bytes; mux/audio overhead 1,329,260 bytes). Audio present. This is not a playback failure; target-size precision remains a separate optimization item.
+
+Frame-accounting issue: RESOLVED and validated on device. Do not change decoder final-frame logic further without a new regression case.
