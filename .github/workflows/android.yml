@@ -38,6 +38,11 @@ jobs:
           mkdir -p /tmp/bink-frame-tests
           javac -d /tmp/bink-frame-tests app/src/main/java/com/gusndem/binkconverter/FrameAccounting.java tests/FrameAccountingTest.java
           java -cp /tmp/bink-frame-tests com.gusndem.binkconverter.FrameAccountingTest
+      - name: Test experimental early-floor policy
+        run: |
+          mkdir -p /tmp/bink-rate-policy-tests
+          g++ -std=c++17 -O2 tests/RatePolicyTest.cpp -o /tmp/bink-rate-policy-tests/run
+          /tmp/bink-rate-policy-tests/run
       - name: Test rate diagnostics policy
         run: |
           mkdir -p /tmp/bink-rate-tests
