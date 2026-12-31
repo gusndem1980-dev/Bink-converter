@@ -111,9 +111,13 @@ class VideoDecoder {
                     }
                 }
                 val finalFrame = requireNotNull(previous) { "No decoded frames" }
-                val end = maxOf(lastPts + 1000000L/fps, track.durationUs ?: 0L)
-                require(end <= 3600000000L)
-                while (count == 0 || frameBeforeTimestamp(count, fps, end)) {
+                val targetFrames = FrameAccounting.estimateFrames(track.durationUs ?: -1L, fps)
+                require(targetFrames in 1..Int.MAX_VALUE.toLong()) { "Invalid output frame count from track duration" }
+                require(count <= targetFrames.toInt()) { "Decoded timestamps exceed expected output frame count" }
+                // Track duration is commonly rounded to milliseconds. Treat it as an
+                // exclusive end and round to the nearest frame, rather than using a
+                // strict timestamp comparison that can append a phantom final frame.
+                while (count < targetFrames.toInt()) {
                     if (cancelled() || Thread.currentThread().isInterrupted) throw CancellationException()
                     sink.write(finalFrame); count++
                 }
