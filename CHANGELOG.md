@@ -316,3 +316,13 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - Handset CSV confirms exact 880-frame accounting across extractor, MediaCodec, YUV spool, and native encoder.
 - GTA V playback confirmed normal/smooth; no reported audio or visual defect.
 - Remaining limitation: target bitrate/size precision; two-pass retry improved deviation to +12.60% but did not reach the 20,000 kbps request.
+
+
+## M2.4.8 Preview — opt-in adaptive early-stop policy (31 Desember 2026)
+
+- Added experimental early-stop checkbox for >=80% q0 frames and >=83% q0 payload.
+- New policy is opt-in and OFF by default; existing floor and near-floor thresholds remain unchanged.
+- Added native threshold helper, C++ tests, Java policy tests, and CSV metadata.
+- No changes to encoder quantization limits, frame handling, audio path, or BIK output format.
+- Android CI #107 SUCCESS; debug APK artifact uploaded.
+- GTA V validation of the pass-1 early-stop output is still pending.

@@ -286,3 +286,20 @@ M2.4.5 (28 Desember 2026): opt-in Exact IDCT-only mode isolates the already exis
 - [x] User confirms GTA V playback smooth/normal, audio/visual normal.
 - [x] Mark one-frame final-padding issue resolved.
 - [ ] Continue rate-control precision work separately; current second pass improves deviation +15.40% to +12.60% but still does not meet the 20,000 kbps target.
+
+
+## M2.4.8 — Adaptive rate policy experiment
+
+- [x] Add opt-in early-stop candidate at >=80% q0 frames and >=83% q0 payload.
+- [x] Keep existing 90/90 floor and 80/85 near-floor policies unchanged.
+- [x] Keep experimental option OFF by default; standard retry policy remains unchanged.
+- [x] Add native threshold tests and Java decision/flag validation tests.
+- [x] Add checkbox and CSV metadata to identify whether policy was enabled.
+- [x] Android CI #107 SUCCESS; debug APK artifact uploaded.
+- [ ] Install #107 APK; repeat the same 1080p60 source and same settings with only the new early-stop option ON.
+- [ ] Verify pass-1 candidate stops after one pass and profile reports bit 8 / `experimental_near_floor`.
+- [ ] Test pass-1 output in GTA V: no visual artifacts, audio normal and synchronized.
+- [ ] Compare saved time (~2m25s estimated) against size penalty (~1.03 MB estimated) using actual device results.
+- [ ] Keep OFF by default unless repeated source tests and in-game validation justify changing policy.
+
+The 83% threshold is experimental. It does not mathematically prove that the requested bitrate is impossible. Do not change q limits or lower visual quality to force a target without a separate quality acceptance test.

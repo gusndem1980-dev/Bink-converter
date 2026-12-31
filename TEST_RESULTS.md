@@ -378,3 +378,16 @@ Same MP4 rerun after patch. CSV metadata: duration 14,667,000 us; source FPS 60;
 User-reported GTA V playback: normal/smooth; no reported visual or audio defect.
 
 Rate profile: 2 passes. Pass 1: requested 20,000 kbps, deviation +15.4012%, decision retry. Pass 2: adjusted requested video bitrate 16,132 kbps, video bytes 41,285,488, output bytes 42,614,748, deviation +12.5968%, decision max_passes; best completed output retained. Audio present; mux/audio overhead 1,329,260 bytes. Requested target remains unmet, but this is a separate rate-control precision limitation, not a frame-count or playback failure.
+
+
+## M2.4.8 — Opt-in early-floor policy CI (31 Desember 2026)
+
+Android CI #107 SUCCESS: frame accounting estimates, C++ early-floor policy threshold tests, Java rate-diagnostics policy tests, conversion/export display tests, isolated intra-mode tests, Android `:app:assembleDebug`, and artifact upload all passed. [Workflow #107](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52953574113). Artifact: `bink-converter-debug`.
+
+The new option is OFF by default. When enabled, native diagnostics set bit 8 if q0 frames are at least 80% and q0 payload at least 83%, excluding existing 90/90 floor and 80/85 near-floor flags. Kotlin policy stops after pass 1 only when this candidate is present and the target is still exceeded. Standard thresholds and retry behavior are unchanged when the option is OFF. No encoder quality limits, frame handling, audio, or mux behavior changed.
+
+### Replay estimate from prior M2.4.7 profile (not a new experimental run)
+
+The prior pass-1 CSV would qualify: 721/880 q0 frames (81.93%) and 35,646,280/42,310,212 q0 payload bytes (84.26%). Pass 1 output was 43,643,040 bytes in 122,370 ms; pass 2 output was 42,614,748 bytes in 144,849 ms with +12.60% deviation. Thus the opt-in policy would likely save about 144.8 seconds while accepting approximately 1,028,292 bytes more output than pass 2. This is a replay of the existing profile, not an observed run with the new code. Pass-1 BIK has not yet passed GTA V validation. User previously confirmed the pass-2 output played normally in GTA V.
+
+Device test pending: same source and settings, experimental checkbox ON, export CSV, verify one pass and `retry_stop_reason=experimental_near_floor`; test the resulting BIK in GTA V. Do not enable by default or merge before that gate.

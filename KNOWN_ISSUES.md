@@ -155,3 +155,8 @@ The previous 14,667,000 us / 60 fps case wrote 881 YUV/native frames from 880 de
 ## Still open: target bitrate/size precision
 
 The tested 20,000 kbps request required two passes. Pass 2 used 16,132 kbps and improved deviation from +15.40% to +12.60%, but max passes was reached and the requested target remained unmet. Best completed output was retained. Continue as a separate rate-control investigation; do not conflate it with frame accounting.
+
+
+## M2.4.8 experimental early-stop policy — device validation pending (31 Desember 2026)
+
+An opt-in 80% q0-frame / 83% q0-payload candidate can skip pass 2. On the previous benchmark's pass 1 it would have saved an estimated 144.8 seconds but retained a file about 1.03 MB larger than the validated pass-2 output. This is a heuristic and the pass-1 output has not yet been tested in GTA V. Keep the option OFF by default; the normal 85% policy and existing retry behavior remain unchanged. Close only after same-source handset test, CSV confirmation, and GTA V visual/audio pass.
