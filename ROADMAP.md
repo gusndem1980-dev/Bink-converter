@@ -296,10 +296,11 @@ M2.4.5 (28 Desember 2026): opt-in Exact IDCT-only mode isolates the already exis
 - [x] Add native threshold tests and Java decision/flag validation tests.
 - [x] Add checkbox and CSV metadata to identify whether policy was enabled.
 - [x] Android CI #107 SUCCESS; debug APK artifact uploaded.
-- [ ] Install #107 APK; repeat the same 1080p60 source and same settings with only the new early-stop option ON.
-- [ ] Verify pass-1 candidate stops after one pass and profile reports bit 8 / `experimental_near_floor`.
-- [ ] Test pass-1 output in GTA V: no visual artifacts, audio normal and synchronized.
-- [ ] Compare saved time (~2m25s estimated) against size penalty (~1.03 MB estimated) using actual device results.
-- [ ] Keep OFF by default unless repeated source tests and in-game validation justify changing policy.
+- [x] Install #107 APK and repeat same 1080p60 source with experimental early-stop ON.
+- [x] CSV confirms one pass, flag bit 8, `experimental_near_floor`, 880/880 frame accounting.
+- [x] User confirms resulting BIK plays normally in GTA V.
+- [x] Record measured output 43.64 MB and +15.40% target deviation; +1.03 MB versus prior two-pass output.
+- [x] Keep OFF by default: the feature trades a larger file for skipping one retry pass.
+- [ ] Test at least one low-motion and one high-motion source before considering merge or threshold changes.
 
 The 83% threshold is experimental. It does not mathematically prove that the requested bitrate is impossible. Do not change q limits or lower visual quality to force a target without a separate quality acceptance test.

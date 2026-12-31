@@ -326,3 +326,13 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - No changes to encoder quantization limits, frame handling, audio path, or BIK output format.
 - Android CI #107 SUCCESS; debug APK artifact uploaded.
 - GTA V validation of the pass-1 early-stop output is still pending.
+
+
+## M2.4.8 Preview — early-stop handset validation (31 Desember 2026)
+
+- Repeated the 1080p60 / 20,000 kbps benchmark with experimental early-stop enabled.
+- CSV confirms 880 extractor, decoded, YUV and native frames; one pass; q0 frame share 81.93%; q0 payload share 84.25%; policy flag 8.
+- Output BIK: 43,643,040 bytes; total conversion 154.579 s; audio present.
+- User confirms playback normal in GTA V.
+- Compared with prior two-pass output, file is +1.03 MB (+2.41%) but skips one retry pass.
+- Early-stop is validated for this sample only and remains opt-in / OFF by default. Low-motion and high-motion test cases remain before merge consideration.

@@ -391,3 +391,20 @@ The new option is OFF by default. When enabled, native diagnostics set bit 8 if 
 The prior pass-1 CSV would qualify: 721/880 q0 frames (81.93%) and 35,646,280/42,310,212 q0 payload bytes (84.26%). Pass 1 output was 43,643,040 bytes in 122,370 ms; pass 2 output was 42,614,748 bytes in 144,849 ms with +12.60% deviation. Thus the opt-in policy would likely save about 144.8 seconds while accepting approximately 1,028,292 bytes more output than pass 2. This is a replay of the existing profile, not an observed run with the new code. Pass-1 BIK has not yet passed GTA V validation. User previously confirmed the pass-2 output played normally in GTA V.
 
 Device test pending: same source and settings, experimental checkbox ON, export CSV, verify one pass and `retry_stop_reason=experimental_near_floor`; test the resulting BIK in GTA V. Do not enable by default or merge before that gate.
+
+
+## M2.4.8 — handset and GTA V validation (31 Desember 2026)
+
+**Result: PASS for the tested 1080p60 source.** The uploaded compression-profile (3).csv confirms:
+
+- 1920×1080, 60 fps, requested target 20,000 kbps.
+- Extractor samples 880; MediaCodec output 880; YUV frames 880; native encoder frames 880. Frame indices 0–879; Y/U/V planes each contain 880 records.
+- Exactly one pass: attempted_passes=1, selected_pass=1, pass_1_decision=experimental_near_floor.
+- Early-stop candidate: 721/880 q0 frames = 81.93%; 35,646,280/42,310,212 q0 payload bytes = 84.25%; rate_flags=8.
+- Final BIK size 43,643,040 bytes (43.64 MB); video payload 42,313,780 bytes; deviation from requested target +15.4012%.
+- Native video encode 140,133 ms; total elapsed 154,579 ms. Audio present; audio decode 1,234 ms; audio mux 243 ms.
+- User confirms the resulting BIK plays normally in GTA V.
+
+Compared with the prior M2.4.7 two-pass output (42,614,748 bytes), this one-pass output is 1,028,292 bytes (+2.413%) larger. The prior second pass took 144,849 ms, giving an estimated retry time avoided of about 2m25s; this is a cross-run estimate, not a controlled same-run comparison. The target remains unmet (+15.40%), so this feature is a speed/size trade-off rather than an improvement in bitrate precision.
+
+**Decision:** mark the experimental early-stop feature device-validated for this source. Keep it opt-in and OFF by default. More source diversity testing (low-motion and high-motion) is required before changing defaults or merging to main.
