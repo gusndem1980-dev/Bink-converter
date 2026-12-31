@@ -298,3 +298,12 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - No encoder, rate-control threshold, frame scheduling, or audio behavior changes.
 - Android CI #89 SUCCESS; debug artifact uploaded.
 - Device validation with the 893-vs-881 source sample is pending.
+
+
+## Frame accounting correction preview — 31 Desember 2026
+
+- Fixed nearest-frame duration estimation to avoid a phantom frame caused by millisecond-rounded track duration.
+- Final-frame padding now stops at the calculated target frame count.
+- Added regression tests for 14.667 s at 60 fps (880 frames) and 30 fps (440 frames), plus 14.883333 s at 60 fps (893 frames).
+- No encoder, rate-control threshold, or audio behavior changes.
+- Android CI #96 SUCCESS; device validation pending.

@@ -261,3 +261,16 @@ M2.4.5 (28 Desember 2026): opt-in Exact IDCT-only mode isolates the already exis
 - [ ] Compare extractor samples vs MediaCodec images vs YUV frames vs native encoder frames; explain the 12-frame discrepancy.
 - [ ] Only after frame accounting is understood, test a candidate 83% near-floor payload threshold separately; keep current 85% policy unchanged meanwhile.
 - [ ] Re-run GTA V visual/audio validation if the output differs.
+
+
+## Final-frame rounding correction — 31 Desember 2026
+
+- [x] Analyze M2.4.7 profile: extractor 880, MediaCodec 880, YUV 881, native encoder 881.
+- [x] Isolate one extra frame to final-frame padding, caused by ceil-based estimate and inclusive duration comparison.
+- [x] Change duration frame estimate to nearest frame and final padding to target count.
+- [x] Add tests for 14.667 s / 60 fps = 880 frames, 14.883333 s / 60 fps = 893 frames, and 14.667 s / 30 fps = 440 frames.
+- [x] Android CI #96 SUCCESS; debug artifact uploaded.
+- [ ] Install #96 debug APK and rerun same MP4 with identical settings and profiling enabled.
+- [ ] Confirm extractor 880 / MediaCodec 880 / YUV 880 / native 880.
+- [ ] Test visual and audio playback in GTA V.
+- [ ] Only after device validation, decide whether to merge the correction branch.

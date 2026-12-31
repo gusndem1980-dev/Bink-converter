@@ -141,3 +141,8 @@ The uploaded MP4 reports 893 frames via ffprobe (60 fps, 14.883333 s), while thi
 ## M2.4.7 — Frame accounting diagnostic pending device validation (30 Desember 2026)
 
 The source MP4's ffprobe result reports 893 frames at 60 fps over 14.883333 s, while the earlier M2.4.6 profile recorded 881 frames. Cause remains unknown. M2.4.7 records extractor samples, MediaCodec output frames, YUV output frames, source track duration/FPS, and PTS boundaries to isolate the stage. This release does not change frame scheduling or encoding behavior. Wait for device CSV before treating this as a frame-loss defect or changing the near-floor 85% threshold.
+
+
+## One-frame final-padding issue — fix built, device test pending (31 Desember 2026)
+
+M2.4.7 profile showed 880 samples read and 880 decoded images, but 881 YUV/native frames. Root cause was duration estimate rounding upward from 14.667 s × 60 fps = 880.02 and final padding treating duration as an inclusive timestamp. Correction rounds to nearest frame and pads to that count. CI #96 passes. Await same-source handset CSV and GTA V visual/audio test before declaring resolved.

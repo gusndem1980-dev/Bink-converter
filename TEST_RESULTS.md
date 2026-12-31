@@ -362,3 +362,10 @@ User reports the selected BIK from this CSV run plays normally in GTA V: visual 
 Android CI #89 SUCCESS: FrameAccounting duration estimate tests, RateDiagnostics policy tests, conversion/export display tests, isolated intra mode tests, Android debug assemble, and artifact upload all passed. [Workflow #89](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52762715917). Artifact: `bink-converter-debug`.
 
 The build adds diagnostics only: extractor sample count, MediaCodec decoded-image count, YUV frames written, source track duration, source FPS metadata, first/last PTS, and duration-based expected source/output frame estimates. No encoder or frame scheduling behavior was changed. Device CSV validation is pending. Use the same 1080p60 MP4 and unchanged M2.4.6 encoding settings; share the new profile CSV. Previous M2.4.6 BIK outputs were reported normal in GTA V (visual and audio).
+
+
+## Frame accounting diagnosis and final-frame fix — 31 Desember 2026
+
+M2.4.7 CSV confirms: track duration 14,667,000 us; 60 fps; extractor samples 880; MediaCodec output images 880; YUV frames 881; native encoder frames 881; first PTS 0; last PTS 14,650,000 us. This isolates the discrepancy to the final-frame padding stage. The previous ceil-based estimate produced 881 from a rounded duration of 14.667 s, while the actual decoded frame count was 880. The decoder's end-time comparison then added one extra copy of the last frame.
+
+Fix: estimate nearest frame count and pad only until that target. Tests cover 14.667 s at 60 fps => 880 frames, 14.883333 s at 60 fps => 893 frames, and 14.667 s at 30 fps => 440 frames. CI #96 SUCCESS (frame accounting, rate policy, display state, intra mode, Android assemble and artifact upload). [Workflow #96](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52949467903). Device retest pending.
