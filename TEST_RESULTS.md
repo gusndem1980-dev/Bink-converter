@@ -498,3 +498,19 @@ Review identified that the production signing secrets were validated in one work
 - Signed build uses the configured production keystore secrets and is verified with `apksigner --print-certs`.
 - Pull requests deliberately upload Debug only.
 - This entry records workflow configuration only. Build success, artifact presence, signature identity, installation, and in-game playback must be confirmed from the next run and device test; none are claimed yet.
+
+
+## M2.4.9 UI refresh — test status (1 Jan 2027)
+
+Implementation is committed to `feat/ui-theme-refresh`. CI runs #144, #145 and #146 were triggered by the sequential source commits and were in progress at the time of this entry. No build pass is claimed yet.
+
+Device validation required:
+- Layout/scrolling and status/navigation bar contrast.
+- MP4 selection and filename display.
+- FPS and mode input, target visibility, quality slider values.
+- Audio toggle and audio quality.
+- Advanced Settings expand/collapse and all experimental flags.
+- Convert/cancel lifecycle, progress and result summary.
+- BIK export, CSV export, export cancellation and summary persistence.
+- Representative GTA V visual/audio playback.
+

@@ -313,3 +313,14 @@ The owner confirmed the signed production APK was installed successfully and the
 - The signed artifact uses the already configured production secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`; keystore bytes remain runner-local and are never committed.
 - Pull-request runs intentionally build/upload Debug only, so fork PRs do not require production signing secrets.
 - CI signed preview is versionName `0.4.9-ci`, versionCode `6` (following installed production v0.4.8 / code 5). The workflow change is committed; its first run and device verification are pending.
+
+
+## M2.4.9 UI refresh — implementation committed, CI/device validation pending (1 Jan 2027)
+
+- Rebuilt the Android Convert screen in native views using Dark Graphite surfaces, Electric Blue accents, slate cards, and the supplied launcher monogram.
+- Main screen now groups source selection, FPS, encoding mode, target, quality sliders, and audio toggle into a compact settings card.
+- Experimental encoder options and CSV profiling are grouped under a collapsed Advanced Settings section. Controls remain present and retain their existing default OFF states; audio remains ON.
+- Added dedicated Convert and Conversion Result cards, progress display, result summary, and separate BIK/CSV export actions.
+- Added selected MP4 display name and live quality slider labels. Target-mode visibility and mutually exclusive Exact IDCT/refinement logic remain.
+- Switched app theme to native dark Material for dialogs; status/navigation bars match the dark shell.
+- No encoder, JNI, audio, mux, rate-control, conversion, or export logic was intentionally changed. CI build and physical-device regression are pending; do not merge until verified.

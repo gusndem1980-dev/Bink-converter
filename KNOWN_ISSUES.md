@@ -228,3 +228,11 @@ No app-level issue was reported during installation and device verification of t
 - The Android CI workflow has been changed to upload both Debug and production-signed Release APK artifacts on push/manual dispatch.
 - The first run after this change has not yet verified artifact upload or production signing. If the signed step fails, check that the existing secret names exactly match `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`; do not expose secret values in logs or commit them.
 - Pull-request workflows intentionally omit the signed artifact.
+
+
+## M2.4.9 UI refresh — validation pending
+
+- New native programmatic layout has not yet been confirmed on a physical device.
+- Watch for long labels wrapping on narrow screens, spinner text contrast, Android keyboard overlap, and scroll position when opening Advanced Settings.
+- Verify that disabled/hidden target controls follow the selected encoding mode and that the Advanced Settings section remains collapsed on launch.
+- No encoder regression is known; preserve the existing tested defaults and do not merge until CI and device checks pass.
