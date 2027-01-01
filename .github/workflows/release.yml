@@ -47,7 +47,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Validate signing secrets and install temporary keystore
+      - name: Validate production signing secrets and install keystore
         env:
           BINK_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           BINK_KEYSTORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -66,7 +66,13 @@ jobs:
           keytool -list -keystore "$KEYSTORE" -storepass "$BINK_KEYSTORE_PASSWORD" -alias "$BINK_KEY_ALIAS" >/dev/null
           echo "BINK_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
       - name: Assemble signed release APK
+        env:
+          BINK_KEYSTORE_PATH: ${{ runner.temp }}/bink-release.jks
+          BINK_KEYSTORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          BINK_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          BINK_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           gradle :app:assembleRelease \
             -PappVersionCode='${{ inputs.version_code }}' \
             -PappVersionName='${{ inputs.version_name }}'
