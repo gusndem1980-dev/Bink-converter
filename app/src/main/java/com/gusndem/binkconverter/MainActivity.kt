@@ -164,7 +164,6 @@ class MainActivity : Activity() {
    setPadding(dp(20), dp(22), dp(20), dp(30))
   }
   scroll.addView(panel, ScrollView.LayoutParams(-1, -2))
-  setContentView(scroll)
 
   val header = LinearLayout(this).apply {
    orientation = LinearLayout.HORIZONTAL
@@ -270,6 +269,11 @@ class MainActivity : Activity() {
   videoQualityLabel = fieldLabel("Video quality: 50")
   settings.addView(videoQualityLabel)
   vq = makeSlider(50)
+  vq.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+   override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) { videoQualityLabel.text = "Video quality: $value" }
+   override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+   override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+  })
   settings.addView(vq, matchWrap().apply { topMargin = dp(1); bottomMargin = dp(14) })
 
   audio = CheckBox(this).apply {
@@ -284,6 +288,11 @@ class MainActivity : Activity() {
   audioQualityLabel = fieldLabel("Audio quality: 100")
   settings.addView(audioQualityLabel)
   aq = makeSlider(100)
+  aq.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+   override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) { audioQualityLabel.text = "Audio quality: $value" }
+   override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+   override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+  })
   settings.addView(aq, matchWrap().apply { topMargin = dp(1) })
 
   advancedToggle = makeText("＋   ADVANCED SETTINGS", 13f, Color.parseColor("#8CC7FF"), true).apply {
