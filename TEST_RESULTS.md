@@ -457,9 +457,18 @@ Added Gradle release signing configuration that reads keystore path/password/ali
 
 ## Signed-release build configuration validation — 1 Jan 2027
 
-Latest PR CI #125 on commit `bb92795e` passed. [Workflow #125](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/53073310044). It generated an ephemeral CI-only RSA keystore, built `:app:assembleRelease` with version metadata supplied via Gradle properties, verified the APK signature with `apksigner`, then passed the full test suite, debug APK assembly and artifact upload. Push CI #124 also passed. [Workflow #124](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/53073303896). This validates the release signing/build configuration, not the production keystore or production signing identity. Production release remains pending the repository owner's four GitHub Actions secrets and a chosen release version. PR #1 remains Draft and unmerged.
+Latest PR CI #125 on commit `bb92795e` passed. [Workflow #125](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/53073310044). It generated an ephemeral CI-only RSA keystore, built `:app:assembleRelease` with version metadata supplied via Gradle properties, verified the APK signature with `apksigner`, then passed the full test suite, debug APK assembly and artifact upload. Push CI #124 also passed. [Workflow #124](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/53073303896). This validates the release signing/build configuration, not the production keystore or production signing identity. Production signing secrets have been configured by the repository owner. A production-signed build remains pending release version selection and manual workflow dispatch. PR #1 was merged into `main` on 1 Jan 2027 (merge commit `2f23d087`).
 
 
 ## Production signing workflow follow-up — 1 Jan 2027
 
-Review identified that the production signing secrets were validated in one workflow step but the Gradle assemble step did not receive the password, alias, and key-password environment variables required by `app/build.gradle.kts`. The release workflow now explicitly supplies `BINK_KEYSTORE_PATH`, `BINK_KEYSTORE_PASSWORD`, `BINK_KEY_ALIAS`, and `BINK_KEY_PASSWORD` to the signed APK build step, using the existing repository secrets. The fix is committed on the feature branch and awaits fresh CI validation. Do not merge or dispatch a production release until that validation passes.
+Review identified that the production signing secrets were validated in one workflow step but the Gradle assemble step did not receive the password, alias, and key-password environment variables required by `app/build.gradle.kts`. The release workflow now explicitly supplies `BINK_KEYSTORE_PATH`, `BINK_KEYSTORE_PASSWORD`, `BINK_KEY_ALIAS`, and `BINK_KEY_PASSWORD` to the signed APK build step, using the existing repository secrets. The fix was merged into `main`; CI #132 and #133 passed the updated release-build configuration. Main-branch CI #134 also passed. Production workflow dispatch remains pending release version selection.
+
+
+## Final merge and main CI status — 1 Jan 2027
+
+- PR #1 M2.4.8 merged into `main` as merge commit `2f23d087` after the production signing environment-scope fix.
+- Push CI #132 and PR CI #133 passed on the final feature-branch head. Main push CI #134 passed after merge, including signed-release build configuration verification with an ephemeral test key, all native/Kotlin regression tests, debug APK assembly, and artifact upload.
+- The repository owner configured the four production signing secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`.
+- Production-signed APK has not yet been generated. The manual workflow requires a selected version name and monotonically increasing version code.
+- Created the next isolated development branch `feat/ui-theme-refresh` from the merged `main` baseline.

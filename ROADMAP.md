@@ -334,21 +334,30 @@ The 83% threshold is experimental. It does not mathematically prove that the req
 - [x] Add synthetic flag-8 profile validator regression test and run it in CI.
 - [x] Android CI #115 SUCCESS, including debug APK build and artifact upload.
 - [x] Confirm low-motion, high-motion and flag-8 outputs play normally in GTA V (user testing).
-- [ ] Keep branch unmerged pending final release decision.
+- [x] Merge M2.4.8 feature branch into `main` after CI validation.
 - [ ] Prepare signed release build separately: confirm keystore/signing workflow, update app version metadata, inspect release packaging/minification, and upload signed release artifact.
 
 
 ## PR and signed-release pipeline setup — 1 Jan 2027
 
-- [x] Create Draft PR #1 from feature branch to `main`; leave unmerged pending review.
+- [x] Create PR #1 and merge it into `main` after CI validation.
 - [x] Trigger Android CI on `pull_request` events.
 - [x] Verify latest PR CI #121 passed all tests, debug assembly and artifact upload.
 - [x] Add environment-backed release signing configuration to Gradle.
 - [x] Add manual signed-release workflow restricted to `main`, with APK signature verification and SHA-256 checksum.
-- [ ] Configure repository Actions secrets for the signing keystore and passwords.
+- [x] Configure repository Actions secrets for the signing keystore and passwords.
 - [ ] Select release versionName/versionCode and execute signed release workflow after merge to `main`.
 - [ ] Install and test the signed release APK before publishing a GitHub Release.
 
 
 - [x] Validate signed release build configuration in CI using an ephemeral test keystore; APK signature verification passed in PR CI #125 and push CI #124.
-- [ ] Configure production signing secrets and run the signed-release workflow on `main` after merge approval.
+- [x] Configure production signing secrets; manual signed-release workflow dispatch remains pending version selection.
+
+
+## Final merge and main CI status — 1 Jan 2027
+
+- PR #1 M2.4.8 merged into `main` as merge commit `2f23d087` after the production signing environment-scope fix.
+- Push CI #132 and PR CI #133 passed on the final feature-branch head. Main push CI #134 passed after merge, including signed-release build configuration verification with an ephemeral test key, all native/Kotlin regression tests, debug APK assembly, and artifact upload.
+- The repository owner configured the four production signing secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`.
+- Production-signed APK has not yet been generated. The manual workflow requires a selected version name and monotonically increasing version code.
+- Created the next isolated development branch `feat/ui-theme-refresh` from the merged `main` baseline.

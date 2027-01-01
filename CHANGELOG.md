@@ -366,12 +366,21 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - Android CI now runs on pull requests; latest PR CI #121 passed all tests, debug build and artifact upload.
 - Gradle now supports environment-backed release signing and Gradle-property version metadata.
 - Added manual signed-release workflow restricted to `main`; it validates the keystore, verifies the signed APK, and uploads APK plus SHA-256 checksum.
-- Required repository Actions secrets and release version selection remain pending. No keystore or credentials were added to the repository.
-- Draft PR #1 opened; no merge performed.
+- Repository Actions secrets have been configured by the owner. Release version selection and manual production workflow dispatch remain pending. No keystore or credentials were added to the repository.
+- PR #1 was merged into `main` (merge commit `2f23d087`).
 
 
 - CI #124 (push) and #125 (pull request) passed the signed release build test using an ephemeral test keystore; apksigner verification, full test suite, debug APK build and artifact upload passed.
-- Production signing identity remains unconfigured; the workflow is tested but not yet run with the production keystore.
+- Production signing secrets are configured; the production keystore has not yet been exercised by the manual release workflow.
 
 
-- Fixed signed-release workflow environment scope: the Gradle release build now receives the existing production keystore path, store password, key alias, and key password. CI validation pending.
+- Fixed signed-release workflow environment scope: the Gradle release build now receives the existing production keystore path, store password, key alias, and key password. CI #132 and #133 passed after the signing environment-scope fix.
+
+
+## Final merge and main CI status — 1 Jan 2027
+
+- PR #1 M2.4.8 merged into `main` as merge commit `2f23d087` after the production signing environment-scope fix.
+- Push CI #132 and PR CI #133 passed on the final feature-branch head. Main push CI #134 passed after merge, including signed-release build configuration verification with an ephemeral test key, all native/Kotlin regression tests, debug APK assembly, and artifact upload.
+- The repository owner configured the four production signing secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`.
+- Production-signed APK has not yet been generated. The manual workflow requires a selected version name and monotonically increasing version code.
+- Created the next isolated development branch `feat/ui-theme-refresh` from the merged `main` baseline.

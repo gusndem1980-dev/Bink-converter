@@ -181,14 +181,23 @@ The signed-release build pipeline is now present but has not yet been executed. 
 
 ## Resolved — pull request CI trigger (1 Jan 2027)
 
-Android CI now runs on `pull_request` in addition to push and manual dispatch. Draft PR #1 latest CI #121 passed. Signed release workflow setup is complete, but its execution is pending repository secret configuration and a version choice.
+Android CI now runs on `pull_request` in addition to push and manual dispatch. PR #1 was merged into `main` after CI #132/#133 passed. Signed release workflow setup is complete, but its execution is pending repository secret configuration and a version choice.
 
 
 ## Update — signed-release configuration CI validation (1 Jan 2027)
 
-The release Gradle configuration and signing workflow were successfully exercised in CI with an ephemeral, non-production keystore. PR CI #125 and push CI #124 both passed release APK assembly and apksigner verification, plus the full test suite and debug build. Production signing is still pending secure Actions secret setup and version selection; CI test signing does not validate the production certificate or key continuity.
+The release Gradle configuration and signing workflow were successfully exercised in CI with an ephemeral, non-production keystore. PR CI #125 and push CI #124 both passed release APK assembly and apksigner verification, plus the full test suite and debug build. Production signing secrets are configured. The production signing identity still needs to be validated by a manually dispatched signed-release build; CI uses only an ephemeral test key.
 
 
 ## Resolved in feature branch; validation pending
 
-The signed-release workflow previously validated the production keystore in one step but did not re-expose all signing variables to the Gradle build step. This is corrected by explicitly passing the signing environment variables to `Assemble signed release APK`. Await CI validation before merge or production dispatch.
+The signed-release workflow previously validated the production keystore in one step but did not re-expose all signing variables to the Gradle build step. This is corrected by explicitly passing the signing environment variables to `Assemble signed release APK`. CI #132 and #133 passed after this fix, and the merge to `main` is complete.
+
+
+## Final merge and main CI status — 1 Jan 2027
+
+- PR #1 M2.4.8 merged into `main` as merge commit `2f23d087` after the production signing environment-scope fix.
+- Push CI #132 and PR CI #133 passed on the final feature-branch head. Main push CI #134 passed after merge, including signed-release build configuration verification with an ephemeral test key, all native/Kotlin regression tests, debug APK assembly, and artifact upload.
+- The repository owner configured the four production signing secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`.
+- Production-signed APK has not yet been generated. The manual workflow requires a selected version name and monotonically increasing version code.
+- Created the next isolated development branch `feat/ui-theme-refresh` from the merged `main` baseline.
