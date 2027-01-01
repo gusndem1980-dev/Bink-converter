@@ -401,3 +401,10 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - Production keystore validation and APK signature verification passed.
 - SHA-256 checksum generated and uploaded with the APK artifact.
 - Owner installed the signed APK and confirmed app identity/version/signature and normal operation.
+
+
+## Unreleased — brand icon integration
+
+- Added adaptive launcher icon using the supplied red Bink Converter monogram on a graphite background.
+- Updated Android manifest icon and roundIcon references.
+- No conversion engine, encoding parameter, or UI control behavior changed.

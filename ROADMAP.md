@@ -376,3 +376,10 @@ The 83% threshold is experimental. It does not mathematically prove that the req
 - [x] Install production-signed APK on device and confirm app identity/version/signature and normal operation.
 - [ ] Publish GitHub Release v0.4.8 with signed APK and SHA-256 checksum.
 - [ ] Continue UI/theme refresh on `feat/ui-theme-refresh`, keeping engine behavior unchanged.
+
+
+- [x] Integrate supplied Bink Converter red monogram as adaptive launcher icon on graphite background.
+- [ ] Verify launcher icon appearance on device (launcher mask, light/dark wallpaper, app info).
+- [ ] Continue Dark Graphite + Electric Blue UI theme refresh.
+- [ ] Simplify Convert screen into main settings plus expandable Advanced Settings without removing experimental controls.
+- [ ] Keep all engine defaults, conversion behavior, audio path, export, cancellation, and diagnostics unchanged during UI work.

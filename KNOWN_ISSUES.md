@@ -215,3 +215,9 @@ The signed-release workflow previously validated the production keystore in one 
 ## Production APK verification — 1 Jan 2027
 
 No app-level issue was reported during installation and device verification of the production-signed v0.4.8 APK. GitHub Release publication remains a separate pending step; the Actions artifact has a 30-day retention period.
+
+
+## Brand icon integration
+
+- Launcher icon vector has been added but has not yet been verified on a physical Android launcher. Check adaptive mask clipping and icon size on-device before merging.
+- The complete logo wordmark is not part of the launcher glyph because it would be unreadable at launcher size; reserve the full artwork for splash/About/README placement.

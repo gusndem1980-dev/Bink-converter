@@ -298,3 +298,10 @@ Review identified that the production signing secrets were validated in one work
 ## Production APK device verification — 1 Jan 2027
 
 The owner confirmed the signed production APK was installed successfully and the app remains normal. App identity, version, signature continuity, and overall operation matched expectations. Device validation is complete; next development work is UI/theme refresh on `feat/ui-theme-refresh`. The signed Actions artifact has been validated; publishing the GitHub Release is a separate remaining publication step.
+
+
+## Brand icon integration — in progress
+
+- Owner supplied the official Bink Converter logo artwork (red Gothic monogram with the `bink converter` wordmark).
+- For launcher legibility, the red monogram is extracted as an Android VectorDrawable foreground on a graphite adaptive-icon background. The full wordmark is retained as the source brand artwork for future splash/About placement; the tiny wordmark is intentionally not forced into the launcher icon.
+- Manifest now references the adaptive launcher icon. UI theme and Convert screen layout remain separate follow-up work; conversion engine/defaults are unchanged.
