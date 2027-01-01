@@ -489,3 +489,39 @@ Review identified that the production signing secrets were validated in one work
 - Version: `0.4.8`; versionCode: `5`.
 - Owner installed the production-signed APK and confirmed app identity/version/signature and app operation are normal.
 - Result: **PASS**. Device validation completed. GTA V playback/conversion validation was part of the preceding in-game test history; no new regression was reported for this production APK.
+
+
+## CI signed artifact packaging — implementation committed, test pending (1 Jan 2027)
+
+- Workflow change: `.github/workflows/android.yml`.
+- Expected push/manual artifacts: `bink-converter-debug` and `bink-converter-signed-release` (APK plus SHA-256 checksum).
+- Signed build uses the configured production keystore secrets and is verified with `apksigner --print-certs`.
+- Pull requests deliberately upload Debug only.
+- This entry records workflow configuration only. Build success, artifact presence, signature identity, installation, and in-game playback must be confirmed from the next run and device test; none are claimed yet.
+
+
+## M2.4.9 UI refresh — test status (1 Jan 2027)
+
+Implementation is committed to `feat/ui-theme-refresh`. CI runs #144, #145 and #146 were triggered by the sequential source commits and were in progress at the time of this entry. No build pass is claimed yet.
+
+Device validation required:
+- Layout/scrolling and status/navigation bar contrast.
+- MP4 selection and filename display.
+- FPS and mode input, target visibility, quality slider values.
+- Audio toggle and audio quality.
+- Advanced Settings expand/collapse and all experimental flags.
+- Convert/cancel lifecycle, progress and result summary.
+- BIK export, CSV export, export cancellation and summary persistence.
+- Representative GTA V visual/audio playback.
+
+
+## M2.4.9 UI refresh — CI and owner verification (1 Jan 2027)
+
+- Android CI [#149](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/53086431809): **PASS** at commit `3bd53949`. Both Debug and production-signed Release artifacts were confirmed present; signing verification and automated tests passed.
+- Owner reports APK and UI match expectations, with no bugs encountered. Launcher icon had already been confirmed on device. **PASS for reported device/UI verification.**
+- No independent per-control checklist or new GTA V visual/audio/sync result for this exact UI build was supplied in this report. A representative conversion/export/playback regression remains the final pre-merge gate; prior encoder playback tests remain valid historical evidence.
+- No engine changes or release publication are made by this documentation update.
+
+## M2.4.9 final representative regression — 1 Jan 2027
+
+Owner confirms that the latest APK was tested again and operates normally; the converted BIK has normal visual and audio playback in GTA V. **PASS — representative handset conversion/export and GTA V playback.** No additional bug was reported. This closes the representative playback gate for the UI branch. Detailed per-control edge cases, separately measured A/V sync, and multi-device coverage are not established by this report. Do not alter native encoder defaults for the upcoming release. Remaining: PR CI, merge, final documentation, signed release version/build and publication.

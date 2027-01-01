@@ -376,3 +376,27 @@ The 83% threshold is experimental. It does not mathematically prove that the req
 - [x] Install production-signed APK on device and confirm app identity/version/signature and normal operation.
 - [ ] Publish GitHub Release v0.4.8 with signed APK and SHA-256 checksum.
 - [ ] Continue UI/theme refresh on `feat/ui-theme-refresh`, keeping engine behavior unchanged.
+
+
+- [x] Integrate supplied Bink Converter red monogram as adaptive launcher icon on graphite background.
+- [ ] Verify launcher icon appearance on device (launcher mask, light/dark wallpaper, app info).
+- [ ] Continue Dark Graphite + Electric Blue UI theme refresh.
+- [ ] Simplify Convert screen into main settings plus expandable Advanced Settings without removing experimental controls.
+- [ ] Keep all engine defaults, conversion behavior, audio path, export, cancellation, and diagnostics unchanged during UI work.
+
+
+- [x] Update Android CI to upload both Debug APK and production-signed Release APK on push/manual dispatch.
+- [x] Keep production keystore/passwords in GitHub Secrets and limit signed artifact generation to non-PR events.
+- [ ] Verify the next CI run uploads both artifacts and the Release APK passes production signature verification.
+- [ ] Install the signed CI APK on-device (versionCode 6) and verify launcher icon, app identity, conversion, audio, export, and GTA V playback.
+
+
+## M2.4.9 UI refresh
+- [x] Apply Dark Graphite + Electric Blue visual theme to Convert screen.
+- [x] Use supplied Bink monogram in app header.
+- [x] Group core conversion settings into a clear main card.
+- [x] Move experimental options and CSV profiling into collapsed Advanced Settings.
+- [x] Keep audio control, quality sliders, output FPS/mode, target controls, progress, summary and export actions.
+- [ ] Confirm Android CI build and both artifact outputs after UI changes.
+- [ ] Device-test scrolling, keyboard/input, spinner, sliders, advanced expand/collapse, lossless warning, cancel, BIK/CSV export and result-summary persistence.
+- [ ] Re-run a representative MP4 → BIK conversion and confirm visual/audio playback in GTA V before merge.
