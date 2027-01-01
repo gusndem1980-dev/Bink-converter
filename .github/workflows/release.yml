@@ -2,11 +2,11 @@ name: Android signed release
 on:
   workflow_dispatch:
     inputs:
-      version_name:0.4.9
+      version_name:
         description: "Release version name (for example 0.4.8)"
         required: true
         type: string
-      version_code:6
+      version_code:
         description: "Monotonically increasing Android version code"
         required: true
         type: number
