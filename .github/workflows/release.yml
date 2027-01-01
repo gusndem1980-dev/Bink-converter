@@ -1,0 +1,93 @@
+name: Android signed release
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Release version name (for example 0.4.8)"
+        required: true
+        type: string
+      version_code:
+        description: "Monotonically increasing Android version code"
+        required: true
+        type: number
+
+jobs:
+  build-signed-release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout SHA-256 repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          git -c "http.extraheader=AUTHORIZATION: basic $AUTH" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools' 'ndk;27.2.12479018' 'cmake;3.22.1'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Validate production signing secrets and install keystore
+        env:
+          BINK_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          BINK_KEYSTORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          BINK_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          BINK_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$BINK_KEYSTORE_BASE64"
+          test -n "$BINK_KEYSTORE_PASSWORD"
+          test -n "$BINK_KEY_ALIAS"
+          test -n "$BINK_KEY_PASSWORD"
+          KEYSTORE="$RUNNER_TEMP/bink-release.jks"
+          printf '%s' "$BINK_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          chmod 600 "$KEYSTORE"
+          test -s "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$BINK_KEYSTORE_PASSWORD" -alias "$BINK_KEY_ALIAS" >/dev/null
+          echo "BINK_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+      - name: Assemble signed release APK
+        env:
+          BINK_KEYSTORE_PATH: ${{ runner.temp }}/bink-release.jks
+          BINK_KEYSTORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          BINK_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          BINK_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          gradle :app:assembleRelease \
+            -PappVersionCode='${{ inputs.version_code }}' \
+            -PappVersionName='${{ inputs.version_name }}'
+      - name: Verify APK signature and calculate checksum
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -n 1)"
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          sha256sum "$APK" > "$APK.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bink-Converter-${{ inputs.version_name }}-signed
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/release/*.apk.sha256
+          if-no-files-found: error
+          retention-days: 30

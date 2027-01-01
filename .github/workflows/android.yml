@@ -1,5 +1,5 @@
 name: Android Bink preview
-on: [push, workflow_dispatch]
+on: [push, pull_request, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -33,6 +33,37 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Prepare ephemeral signing key for release-build validation
+        run: |
+          set -euo pipefail
+          KEYSTORE="$RUNNER_TEMP/bink-ci-validation.jks"
+          keytool -genkeypair -noprompt -keystore "$KEYSTORE" -storepass ci-only-validation -keypass ci-only-validation -alias ci-validation -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Bink Converter CI Validation"
+          chmod 600 "$KEYSTORE"
+          {
+            echo "BINK_KEYSTORE_PATH=$KEYSTORE"
+            echo "BINK_KEYSTORE_PASSWORD=ci-only-validation"
+            echo "BINK_KEY_ALIAS=ci-validation"
+            echo "BINK_KEY_PASSWORD=ci-only-validation"
+          } >> "$GITHUB_ENV"
+      - name: Build and verify signed release configuration
+        run: |
+          set -euo pipefail
+          gradle :app:assembleRelease -PappVersionCode=5 -PappVersionName=0.4.8-ci
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -n 1)"
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+      - name: Test frame accounting estimates
+        run: |
+          mkdir -p /tmp/bink-frame-tests
+          javac -d /tmp/bink-frame-tests app/src/main/java/com/gusndem/binkconverter/FrameAccounting.java tests/FrameAccountingTest.java
+          java -cp /tmp/bink-frame-tests com.gusndem.binkconverter.FrameAccountingTest
+      - name: Test experimental early-floor policy
+        run: |
+          mkdir -p /tmp/bink-rate-policy-tests
+          g++ -std=c++17 -O2 tests/RatePolicyTest.cpp -o /tmp/bink-rate-policy-tests/run
+          /tmp/bink-rate-policy-tests/run
+      - name: Test profile validators including experimental flag 8
+        run: python3 tests/test_profile_validators.py
       - name: Test rate diagnostics policy
         run: |
           mkdir -p /tmp/bink-rate-tests

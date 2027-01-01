@@ -62,8 +62,19 @@ def check(path):
             frames,floor,ceil,payload,fbytes,cbytes = [n(k) for k in ("rate_frames","rate_floor_frames","rate_ceiling_frames","rate_payload_bytes","rate_floor_payload_bytes","rate_ceiling_payload_bytes")]
             assert 0 <= floor+ceil <= frames and 0 <= fbytes+cbytes <= payload
             assert payload+44+4*(frames+1)==n("video_bytes")
-            flags = (1 if floor*10>=frames*9 and fbytes*10>=payload*9 else 0) | (2 if ceil*10>=frames*9 and cbytes*10>=payload*9 else 0)
-            assert n("rate_flags")==flags
+            floor_flag = 1 if floor*10>=frames*9 and fbytes*10>=payload*9 else 0
+            near_floor_enabled = foot.get("rate_floor_policy", "").startswith("near80_payload85_v1")
+            near_floor_flag = 4 if near_floor_enabled and floor_flag == 0 and floor*5>=frames*4 and fbytes*100>=payload*85 else 0
+            early_enabled = foot.get("experimental_early_floor83_enabled") == "true"
+            early_floor_flag = 8 if early_enabled and floor_flag == 0 and near_floor_flag == 0 and floor*5>=frames*4 and fbytes*100>=payload*83 else 0
+            ceiling_flag = 2 if ceil*10>=frames*9 and cbytes*10>=payload*9 else 0
+            legacy_flags = floor_flag | ceiling_flag
+            current_flags = floor_flag | near_floor_flag | early_floor_flag | ceiling_flag
+            if near_floor_enabled or early_enabled:
+                assert n("rate_flags") == current_flags
+            else:
+                # Older profiles predate near-floor and early-stop bits.
+                assert n("rate_flags") in (legacy_flags, current_flags)
             if p == selected:
                 for k in ("rate_frames","rate_floor_frames","rate_ceiling_frames","rate_payload_bytes","rate_floor_payload_bytes","rate_ceiling_payload_bytes","rate_flags","rate_q_min","rate_q_max"):
                     assert n(k)==num(k)

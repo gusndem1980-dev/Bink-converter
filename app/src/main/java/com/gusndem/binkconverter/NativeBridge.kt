@@ -4,7 +4,7 @@ object NativeBridge {
  external fun run(audio: Boolean, args: Array<String>): Int
  external fun cancel()
  external fun progress(): Int
- // Bit flags: 1 compression floor saturated, 2 quality ceiling saturated.
+ // Bit flags: 1 compression floor, 2 quality ceiling, 4 standard near-floor, 8 opt-in 83% early-stop candidate.
  external fun rateFlags(): Int
  // Completed pass: frame counts, payload bytes at bounds, flags and q range.
  external fun rateStats(): LongArray

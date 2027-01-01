@@ -33,6 +33,7 @@ class MainActivity : Activity() {
  private lateinit var intraRefine: CheckBox
  private lateinit var intraExactOnly: CheckBox
  private lateinit var actualFeedback: CheckBox
+ private lateinit var experimentalEarlyStop: CheckBox
  private lateinit var singlePass: CheckBox
  private lateinit var fps: EditText
  private lateinit var mode: Spinner
@@ -65,7 +66,7 @@ class MainActivity : Activity() {
     override fun onStartTrackingTouch(b:SeekBar?){}; override fun onStopTrackingTouch(b:SeekBar?){}
    }) }
   }
-  label("Bink Converter — M2.4.5 preview")
+  label("Bink Converter — M2.4.8 preview")
   pick=button("Select MP4") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type="video/mp4"; addCategory(Intent.CATEGORY_OPENABLE) },101) }
   label("Output FPS (1–60)")
   fps=EditText(this).apply { inputType=2; setText("30"); panel.addView(this) }
@@ -81,6 +82,7 @@ class MainActivity : Activity() {
   intraRefine.setOnCheckedChangeListener { _,checked->if(checked)intraExactOnly.isChecked=false }
   intraExactOnly.setOnCheckedChangeListener { _,checked->if(checked)intraRefine.isChecked=false }
   actualFeedback=CheckBox(this).apply { text="Experimental Actual-size Rate Feedback (test)"; isChecked=false; panel.addView(this) }
+  experimentalEarlyStop=CheckBox(this).apply { text="Experimental early stop (80% q0 frames / 83% payload)"; isChecked=false; panel.addView(this) }
   singlePass=CheckBox(this).apply { text="Single pass (no retry)"; isChecked=false; panel.addView(this) }
   profiling=CheckBox(this).apply { text="Compression profiling (CSV)"; isChecked=false; panel.addView(this) }
    audio=CheckBox(this).apply { text="Include audio (44.1 kHz stereo)"; isChecked=true; panel.addView(this) }
@@ -103,7 +105,7 @@ class MainActivity : Activity() {
   compactBundles.setOnCheckedChangeListener { _,_->controls() }
   setContentView(ScrollView(this).apply { addView(panel) }); controls(); handler.post(tick)
  }
- private fun controls(){ pick.isEnabled=!busy; convert.isEnabled=!busy && input!=null; cancel.isEnabled=busy && stage!=4; export.isEnabled=!busy && ready!=null; exportProfile.isEnabled=!busy && ready?.parentFile?.let { File(it,"profile.csv").isFile }==true; profiling.isEnabled=!busy; compactBundles.isEnabled=!busy; actualFeedback.visibility=if(mode.selectedItemPosition in 1..2 && compactBundles.isChecked)android.view.View.VISIBLE else android.view.View.GONE; actualFeedback.isEnabled=!busy && mode.selectedItemPosition in 1..2 && compactBundles.isChecked; singlePass.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; singlePass.isEnabled=!busy && mode.selectedItemPosition in 1..2; intraRefine.isEnabled=!busy && mode.selectedItemPosition!=3; intraExactOnly.isEnabled=!busy && mode.selectedItemPosition!=3; fps.isEnabled=!busy; mode.isEnabled=!busy; target.isEnabled=!busy && mode.selectedItemPosition in 1..2; target.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; targetLabel.visibility=target.visibility; experimentalInter.visibility=target.visibility; experimentalInter.isEnabled=!busy && mode.selectedItemPosition in 1..2; vq.isEnabled=!busy && mode.selectedItemPosition==0; aq.isEnabled=!busy; audio.isEnabled=!busy }
+ private fun controls(){ pick.isEnabled=!busy; convert.isEnabled=!busy && input!=null; cancel.isEnabled=busy && stage!=4; export.isEnabled=!busy && ready!=null; exportProfile.isEnabled=!busy && ready?.parentFile?.let { File(it,"profile.csv").isFile }==true; profiling.isEnabled=!busy; compactBundles.isEnabled=!busy; actualFeedback.visibility=if(mode.selectedItemPosition in 1..2 && compactBundles.isChecked)android.view.View.VISIBLE else android.view.View.GONE; actualFeedback.isEnabled=!busy && mode.selectedItemPosition in 1..2 && compactBundles.isChecked; experimentalEarlyStop.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; experimentalEarlyStop.isEnabled=!busy && mode.selectedItemPosition in 1..2; singlePass.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; singlePass.isEnabled=!busy && mode.selectedItemPosition in 1..2; intraRefine.isEnabled=!busy && mode.selectedItemPosition!=3; intraExactOnly.isEnabled=!busy && mode.selectedItemPosition!=3; fps.isEnabled=!busy; mode.isEnabled=!busy; target.isEnabled=!busy && mode.selectedItemPosition in 1..2; target.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; targetLabel.visibility=target.visibility; experimentalInter.visibility=target.visibility; experimentalInter.isEnabled=!busy && mode.selectedItemPosition in 1..2; vq.isEnabled=!busy && mode.selectedItemPosition==0; aq.isEnabled=!busy; audio.isEnabled=!busy }
  private fun checkCancel(){ if(cancelled.get() || Thread.currentThread().isInterrupted) throw CancellationException() }
  private fun renderDisplay(){
   resultSummary.text=display.summary()
@@ -130,6 +132,7 @@ class MainActivity : Activity() {
   val withRefine=selectedMode!=3 && (selectedMode!=0 || q<100) && intraRefine.isChecked
   val withExactOnly=selectedMode!=3 && (selectedMode!=0 || q<100) && !withRefine && intraExactOnly.isChecked
   val actualRateFeedback=selectedMode in 1..2 && withBundles && actualFeedback.isChecked
+  val earlyFloorStop=selectedMode in 1..2 && experimentalEarlyStop.isChecked
   val singlePassMode=selectedMode in 1..2 && singlePass.isChecked
   val useInter=selectedMode in 1..2 && experimentalInter.isChecked
   clearReady(); display.startConversion(); renderDisplay(); progress.progress=0; cancelled.set(false); busy=true; stage=1; controls()
@@ -191,13 +194,13 @@ class MainActivity : Activity() {
       else -> "q=${q.coerceAtMost(99)}"
      }
      stage=2; update(if(controlled)"Encoding Bink video — pass $pass/$maxPasses ($currentKbps kbps)…" else "Encoding Bink video…",35)
-     val videoArgs=arrayOf("encode",yuv.path,video.path,decoded.width.toString(),decoded.height.toString(),rate.toString(),"1","60",(if(actualRateFeedback)"actual-" else "")+(if(withRefine)"refine-" else if(withExactOnly)"exact-" else "")+(if(withBundles)"bundle-" else "")+option)
+     val videoArgs=arrayOf("encode",yuv.path,video.path,decoded.width.toString(),decoded.height.toString(),rate.toString(),"1","60",(if(earlyFloorStop)"early83-" else "")+(if(actualRateFeedback)"actual-" else "")+(if(withRefine)"refine-" else if(withExactOnly)"exact-" else "")+(if(withBundles)"bundle-" else "")+option)
      val nativeVideoStarted=android.os.SystemClock.elapsedRealtime()
      native(false,if(withProfile)videoArgs+trialProfile.path else videoArgs)
      val nativeVideoMs=android.os.SystemClock.elapsedRealtime()-nativeVideoStarted
      if(withProfile)check(trialProfile.isFile && trialProfile.length()>0){"Profile not written"}
      val videoBytes=video.length()
-     val trialStats=if(controlled) RateDiagnostics.Stats(NativeBridge.rateStats()) else null
+     val trialStats=if(controlled) RateDiagnostics.Stats(NativeBridge.rateStats(),earlyFloorStop) else null
      if(trialStats!=null) check(trialStats.frames==decoded.frames.toLong() && trialStats.payloadBytes+44L+4L*(decoded.frames+1L)==videoBytes){"Native rate statistics mismatch"}
       val trialInterBlocks=if(useInter)NativeBridge.interBlocks() else 0L
       val trialInterAC=if(useInter)NativeBridge.interAcBlocks() else 0L
@@ -216,7 +219,7 @@ class MainActivity : Activity() {
      val error=if(controlled)kotlin.math.abs(actual/bytesRequested-1) else 0.0
      val measuredAudio=trialBytes-videoBytes
      requestedVideoBytes=if(selectedMode==2)bytesRequested-measuredAudio else bytesRequested
-     val decision=RateDiagnostics.decide(controlled,singlePassMode,pass,error,requestedVideoBytes,videoBytes,44L+4L*(decoded.frames+1L),currentKbps,trialStats)
+     val decision=RateDiagnostics.decide(controlled,singlePassMode,earlyFloorStop,pass,error,requestedVideoBytes,videoBytes,44L+4L*(decoded.frames+1L),currentKbps,trialStats)
      val passRecord=RateDiagnostics.PassRecord.complete(pass,controlled,passKbps,videoBytes,trialBytes,actual,bytesRequested,requestedVideoBytes,nativeVideoMs,nativeAudioMs,android.os.SystemClock.elapsedRealtime()-passStarted,trialStats,decision)
      if(error<bestError){
       java.nio.file.Files.move(trial.toPath(),output.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
@@ -245,7 +248,7 @@ class MainActivity : Activity() {
     check(passHistory.size==attempts && passHistory.count { it.completed && it.pass==bestPass }==1){"Pass history mismatch"}
     if(withProfile){
      val report=File(work,"trial-$bestPass.csv")
-     report.appendText("\n# selected_pass=$bestPass\n# attempted_passes=$attempts\n# max_passes=$maxPasses\n# single_pass_mode=$singlePassMode\n# video_decode_ms=$videoDecodeMs\n# audio_decode_ms=$audioDecodeMs\n# selected_native_video_ms=$bestNativeVideoMs\n# selected_audio_mux_ms=$bestNativeAudioMs\n# total_elapsed_ms=${android.os.SystemClock.elapsedRealtime()-startedAt}\n# video_bytes=$bestVideoBytes\n# output_bytes=${output.length()}\n# encoding_mode=$selectedMode\n# requested_target=${if(controlled)requested else 0}\n# motion_inter=$useInter\n# compact_bundles=$withBundles\n# intra_refine=$withRefine\n# intra_exact_only=$withExactOnly\n# actual_rate_feedback=$actualRateFeedback\n# retry_stop_reason=${stopReason.name.lowercase(java.util.Locale.US)}\n# mux_overhead_bytes=$muxBytes\n# selected_requested_video_kbps=$bestRequestedKbps\n# audio_quality=$a\n# audio_present=${track!=null}\n")
+     report.appendText("\n# source_track_duration_us=${decoded.trackDurationUs}\n# source_fps_metadata=${t.fps ?: -1}\n# requested_output_fps=$rate\n# source_expected_frames_estimate=${decoded.sourceExpectedFrames}\n# output_expected_frames_estimate=${decoded.outputExpectedFrames}\n# extractor_samples_read=${decoded.extractorSamples}\n# mediacodec_output_frames=${decoded.decodedImages}\n# yuv_frames_written=${decoded.frames}\n# native_encoder_frames=${selectedStats?.frames ?: decoded.frames}\n# first_pts_us=${decoded.firstPtsUs}\n# last_pts_us=${decoded.lastPtsUs}\n# selected_pass=$bestPass\n# attempted_passes=$attempts\n# max_passes=$maxPasses\n# single_pass_mode=$singlePassMode\n# video_decode_ms=$videoDecodeMs\n# audio_decode_ms=$audioDecodeMs\n# selected_native_video_ms=$bestNativeVideoMs\n# selected_audio_mux_ms=$bestNativeAudioMs\n# total_elapsed_ms=${android.os.SystemClock.elapsedRealtime()-startedAt}\n# video_bytes=$bestVideoBytes\n# output_bytes=${output.length()}\n# encoding_mode=$selectedMode\n# requested_target=${if(controlled)requested else 0}\n# motion_inter=$useInter\n# compact_bundles=$withBundles\n# intra_refine=$withRefine\n# intra_exact_only=$withExactOnly\n# actual_rate_feedback=$actualRateFeedback\n# retry_stop_reason=${stopReason.name.lowercase(java.util.Locale.US)}\n# mux_overhead_bytes=$muxBytes\n# selected_requested_video_kbps=$bestRequestedKbps\n# audio_quality=$a\n# audio_present=${track!=null}\n# rate_floor_policy=near80_payload85_v1+early83_optin_v1\n# experimental_early_floor83_enabled=$earlyFloorStop\n")
      if(selectedStats!=null)report.appendText("# rate_frames=${selectedStats.frames}\n# rate_floor_frames=${selectedStats.floorFrames}\n# rate_ceiling_frames=${selectedStats.ceilingFrames}\n# rate_payload_bytes=${selectedStats.payloadBytes}\n# rate_floor_payload_bytes=${selectedStats.floorBytes}\n# rate_ceiling_payload_bytes=${selectedStats.ceilingBytes}\n# rate_flags=${selectedStats.flags}\n# rate_q_min=${selectedStats.minQ}\n# rate_q_max=${selectedStats.maxQ}\n")
      for(entry in passHistory)report.appendText(entry.footer(bestPass))
      check(report.renameTo(File(work,"profile.csv"))){"Cannot finalize profile"}
@@ -265,6 +268,8 @@ class MainActivity : Activity() {
      !controlled || bestError<=RateDiagnostics.TOLERANCE -> ""
      stopReason==RateDiagnostics.Stop.SINGLE_PASS_LIMIT -> "\nTarget not reached (8% tolerance). Single pass selected; no retry."
      stopReason==RateDiagnostics.Stop.FLOOR_SATURATED -> "\nTarget not reached; rate floor saturated. Retry skipped. Try a higher target or lower output FPS."
+     stopReason==RateDiagnostics.Stop.NEAR_FLOOR_SATURATED -> "\nTarget not reached; encoder is near its observed rate floor. Retry skipped to avoid an unproductive pass. Try a higher target or lower output FPS."
+     stopReason==RateDiagnostics.Stop.EXPERIMENTAL_NEAR_FLOOR -> "\nExperimental 83% near-floor early stop triggered. Retry skipped; compare output size and visual quality against the standard policy."
      stopReason==RateDiagnostics.Stop.CEILING_SATURATED -> "\nTarget not reached; rate ceiling saturated. Retry skipped. Try a lower target."
      stopReason==RateDiagnostics.Stop.VIDEO_BUDGET_TOO_SMALL -> "\nTarget not reached; measured audio/mux overhead leaves insufficient video budget. Retry skipped."
      stopReason==RateDiagnostics.Stop.RATE_UNCHANGED -> "\nTarget not reached; corrected bitrate cannot change. Retry skipped."
@@ -272,16 +277,17 @@ class MainActivity : Activity() {
     }
     val rateInfo=if(selectedStats!=null)String.format(java.util.Locale.US,"\nRate q: %d–%d | q0: %d/%d frames (%.1f%% payload) | q99: %d/%d (%.1f%% payload)\nVideo-only: %.2f MB | Audio/mux overhead: %.2f MB",
       selectedStats.minQ,selectedStats.maxQ,selectedStats.floorFrames,selectedStats.frames,selectedStats.floorPayloadPercent(),selectedStats.ceilingFrames,selectedStats.frames,selectedStats.ceilingPayloadPercent(),bestVideoBytes/1000000.0,muxBytes/1000000.0) else ""
-    val measuredLimit=if(controlled && bestError>RateDiagnostics.TOLERANCE && selectedStats!=null && selectedStats.floorFrames==selectedStats.frames && (if(selectedMode==1)bestVideoBytes else output.length())>bytesRequested)
-      "\nObserved output at rate floor (not a guaranteed minimum)." else ""
+    val measuredLimit=if(controlled && bestError>RateDiagnostics.TOLERANCE && selectedStats!=null && (selectedStats.flags and 13)!=0 && (if(selectedMode==1)bestVideoBytes else output.length())>bytesRequested)
+      "\nObserved output at or near the rate floor for this source/configuration (not a guaranteed minimum)." else ""
     val elapsed=(android.os.SystemClock.elapsedRealtime()-startedAt)/1000
     val timing=String.format(java.util.Locale.US,"\nTime: %d:%02d | Passes: %d/%d | Selected: %d",elapsed/60,elapsed%60,attempts,maxPasses,bestPass)
+    val frameInfo=String.format(java.util.Locale.US,"\nFrame accounting: samples %d | decoded %d | YUV %d | source estimate ~%d | output estimate ~%d",decoded.extractorSamples,decoded.decodedImages,decoded.frames,decoded.sourceExpectedFrames,decoded.outputExpectedFrames)
     val historyInfo=if(controlled)passHistory.joinToString(separator=""){it.summary(bestPass,seconds)} else ""
     val interInfo=if(useInter) "\nInter DCT (test): $bestInterBlocks blocks | AC: $bestInterAC\nMotion residual: $bestInterMotion blocks" else ""
     val bundleInfo=if(withBundles)"\nBundle compression (test): ON" else ""
     val refineInfo=if(withRefine)"\nIntra AC refinement (Exact IDCT + pruning): ON" else if(withExactOnly)"\nExact IDCT only (no AC pruning): ON" else ""
     val feedbackInfo=if(actualRateFeedback)"\nActual-size rate feedback (test): ON" else ""
-    "Conversion complete: $details$targetInfo$warning$rateInfo$measuredLimit$timing$historyInfo$interInfo$bundleInfo$refineInfo$feedbackInfo"
+    "Conversion complete: $details$targetInfo$warning$rateInfo$measuredLimit$timing$frameInfo$historyInfo$interInfo$bundleInfo$refineInfo$feedbackInfo"
    } catch(e:CancellationException){"Conversion cancelled"} catch(e:Exception){"Conversion failed: ${e.message}"} catch(e:LinkageError){"Native library unavailable: ${e.message}"}
    finally { if(result==null)dir?.deleteRecursively() }
    val completed=result

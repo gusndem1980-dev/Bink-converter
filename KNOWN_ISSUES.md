@@ -119,3 +119,76 @@ The primary 1080p60, 75 MB handset sample passed GTA V playback per tester repor
 ## M2.4.5 — Confirmed bitrate-floor observation (30 Desember 2026)
 
 For the tested 1080p60, 14.9 s source, a 20,000 kbps request with Bundle ON and Exact IDCT-only ON ended at 31,280.2 kbps (+56.40%). Selected pass 2 had q0 for all 894 frames and rate_flags=1; pass 1 had 717/894 q0 frames and retry chose 10,000 kbps, which did not help. This is a source/configuration-specific encoder floor observation, not a universal BIK limit. Avoid futile retry when floor is established; show measured infeasibility. Do not lower quality bounds or silently alter FPS/resolution. GTA V playback reported normal; explicit stereo/audio-sync test remains outstanding.
+
+
+## M2.4.6 — Near-floor heuristic validation (30 Desember 2026)
+
+**Observed on one handset/source:** 80.11% of frames and 86.81% of rate payload were at q0; policy `near80_payload85_v1` stopped after one pass. Output 60.28 MB / 31,996 kbps against 20,000 kbps target (+59.79%). This is an early-stop efficiency improvement, not a compression-ratio or target-bitrate improvement. A second materially different source is required before treating the 80%/85% heuristic as broadly reliable. The exact output's GTA V playback and explicit audio/synchronization checks are still pending. Keep opt-in and retain the previous retry behavior as fallback if regression appears.
+
+
+### M2.4.6 playback status update (30 Desember 2026)
+
+The exact 60.28 MB near-floor handset output has now been tested in GTA V; user reports normal visuals and normal audio. Basic playback issue is not observed on this sample. Explicit A/V sync and stereo-channel integrity remain unverified; broader source/device coverage and alternate-source validation of the 80%/85% heuristic are still open. Keep experimental policy opt-in.
+
+
+### M2.4.6 near-floor boundary and frame accounting — 30 Desember 2026
+
+A second CSV run narrowly missed the 85% near-floor payload threshold on pass 1 (84.16%, with 81.73% q0 frames), causing a retry; pass 2 reached the confirmed floor. User reports the selected BIK plays normally in GTA V, visual and audio. Do not lower the threshold yet; collect more evidence and evaluate false early-stop risk.
+
+The uploaded MP4 reports 893 frames via ffprobe (60 fps, 14.883333 s), while this run's profile records 881 encoded frames. Android MediaExtractor track duration, decoder output timestamps/count and native encoder frame count are not all captured together, so the cause is unknown. This is a diagnostic gap, not a confirmed defect. M2.4.7 should add frame-accounting metadata before altering decode behavior.
+
+
+## M2.4.7 — Frame accounting diagnostic pending device validation (30 Desember 2026)
+
+The source MP4's ffprobe result reports 893 frames at 60 fps over 14.883333 s, while the earlier M2.4.6 profile recorded 881 frames. Cause remains unknown. M2.4.7 records extractor samples, MediaCodec output frames, YUV output frames, source track duration/FPS, and PTS boundaries to isolate the stage. This release does not change frame scheduling or encoding behavior. Wait for device CSV before treating this as a frame-loss defect or changing the near-floor 85% threshold.
+
+
+## One-frame final-padding issue — fix built, device test pending (31 Desember 2026)
+
+M2.4.7 profile showed 880 samples read and 880 decoded images, but 881 YUV/native frames. Root cause was duration estimate rounding upward from 14.667 s × 60 fps = 880.02 and final padding treating duration as an inclusive timestamp. Correction rounds to nearest frame and pads to that count. CI #96 passes. Await same-source handset CSV and GTA V visual/audio test before declaring resolved.
+
+
+## Resolved: phantom final frame from rounded track duration — 31 Desember 2026
+
+The previous 14,667,000 us / 60 fps case wrote 881 YUV/native frames from 880 decoded images. The fix now writes exactly 880 frames. Follow-up handset CSV confirms extractor 880, MediaCodec 880, YUV 880, native encoder 880, frame indices 0–879, all Y/U/V planes present; user confirms GTA V playback is normal. No known remaining issue for this specific frame-padding defect.
+
+## Still open: target bitrate/size precision
+
+The tested 20,000 kbps request required two passes. Pass 2 used 16,132 kbps and improved deviation from +15.40% to +12.60%, but max passes was reached and the requested target remained unmet. Best completed output was retained. Continue as a separate rate-control investigation; do not conflate it with frame accounting.
+
+
+## M2.4.8 early-stop policy — validated with limited source coverage (31 Desember 2026)
+
+The 80% q0-frame / 83% q0-payload early-stop option passed a same-source handset test and GTA V playback check. CSV confirms one pass, flag bit 8, 880/880 frame accounting, audio present, final output 43.64 MB and +15.40% target deviation. The file is 1.03 MB larger than the prior two-pass result but avoids the retry. This is a speed/size trade-off, not better rate accuracy. Keep the option OFF by default until additional low-motion and high-motion source tests are completed. No known playback or frame-accounting issue in the tested case.
+
+
+## M2.4.8 source-diversity test status — 1 Jan 2027
+
+Low profile meets target tolerance (−4.76%), so early retry is unnecessary. High profile is standard floor-saturated (92.69% q0 frames, 94.11% q0 payload, flag 1) and target deviation remains +16.53%. Neither test exercised the experimental flag-8 branch. Need a profile that falls between standard near-floor/floor-saturated policy and the experimental 80%/83% candidate. GTA V playback confirmation for both files is pending. Do not change thresholds or quantization limits based on these two samples.
+
+
+**Playback status update — 1 Jan 2027:** Both low-profile and high-profile BIK outputs are now confirmed normal in GTA V. No playback issue was reported. The flag-8 early-stop branch was not triggered by those two profiles, but was directly exercised and passed GTA V playback in the earlier 1080p60 benchmark. Current limitation is source coverage for the experimental trigger itself, not general playback compatibility. Keep feature opt-in.
+
+
+## Release packaging gate — still open (1 Jan 2027)
+
+The signed-release build pipeline is now present but has not yet been executed. It is restricted to manual dispatch on `main`. The repository owner must configure Actions secrets `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`, then choose a monotonically increasing versionCode and versionName at dispatch. Current app defaults remain preview (`0.4-conversion-preview`, versionCode 4). Public release is still blocked until a signed APK is built, signature-verified, installed, and tested. Never commit keystore bytes or passwords.
+
+## Resolved in final code audit — stale CSV validators (1 Jan 2027)
+
+`check_pass_history.py` and `check_rate_stats.py` now validate the near-floor flag 4 and experimental flag 8 using policy metadata. Synthetic flag-8 regression test is part of CI #115 and passed.
+
+
+## Resolved — pull request CI trigger (1 Jan 2027)
+
+Android CI now runs on `pull_request` in addition to push and manual dispatch. Draft PR #1 latest CI #121 passed. Signed release workflow setup is complete, but its execution is pending repository secret configuration and a version choice.
+
+
+## Update — signed-release configuration CI validation (1 Jan 2027)
+
+The release Gradle configuration and signing workflow were successfully exercised in CI with an ephemeral, non-production keystore. PR CI #125 and push CI #124 both passed release APK assembly and apksigner verification, plus the full test suite and debug build. Production signing is still pending secure Actions secret setup and version selection; CI test signing does not validate the production certificate or key continuity.
+
+
+## Resolved in feature branch; validation pending
+
+The signed-release workflow previously validated the production keystore in one step but did not re-expose all signing variables to the Gradle build step. This is corrected by explicitly passing the signing environment variables to `Assemble signed release APK`. Await CI validation before merge or production dispatch.

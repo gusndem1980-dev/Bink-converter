@@ -279,3 +279,99 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - Recorded Exact IDCT-only handset test: 1080p60, 20 Mbps request, final 59.014 MB / 31,280 kbps (+56.40%), 5:07, two passes.
 - CSV shows selected pass at q0 on all 894 frames; Exact IDCT-only active and AC pruning counters zero. GTA V playback reported normal.
 - No default or quality-limit changes. Further work should improve floor detection/retry policy and test a different source.
+
+
+## M2.4.6 Preview — Near-Floor early stop (30 Desember 2026)
+
+- Added native near-floor flag (80% frames and 85% payload at q0) and retry-stop reason; UI explains that target was not reached and retry was skipped.
+- Added Java policy validation, backward-compatible CSV checker, and CSV policy marker `near80_payload85_v1`.
+- Android CI #70 SUCCESS: policy, conversion/export display, isolated intra-mode tests, debug APK build and artifact upload all passed.
+- Handset CSV: 1080p60/14.9 s, 20 Mbps request; near-floor triggered at 717/894 q0 frames and 86.81% q0 payload; one pass, 60.28 MB output, 31,996 kbps, +59.79%, 2:43. It avoids an unproductive retry but does not meet the requested bitrate.
+- Exact output's GTA V playback, separate audio/sync and alternate-source validation are pending. Experimental feature remains opt-in; no merge or release yet.
+
+
+## M2.4.7 Preview — Frame accounting diagnostics (30 Desember 2026)
+
+- Added extractor sample, MediaCodec output image, YUV spool frame, source duration/FPS, first/last PTS, and duration-based expected frame estimates.
+- Added frame accounting summary to conversion result and metadata to profile CSV.
+- Added pure-Java frame estimate tests to Android CI.
+- No encoder, rate-control threshold, frame scheduling, or audio behavior changes.
+- Android CI #89 SUCCESS; debug artifact uploaded.
+- Device validation with the 893-vs-881 source sample is pending.
+
+
+## Frame accounting correction preview — 31 Desember 2026
+
+- Fixed nearest-frame duration estimation to avoid a phantom frame caused by millisecond-rounded track duration.
+- Final-frame padding now stops at the calculated target frame count.
+- Added regression tests for 14.667 s at 60 fps (880 frames) and 30 fps (440 frames), plus 14.883333 s at 60 fps (893 frames).
+- No encoder, rate-control threshold, or audio behavior changes.
+- Android CI #96 SUCCESS; device validation pending.
+
+
+## M2.4.7 preview — final-frame fix device-validated (31 Desember 2026)
+
+- Corrected duration-based frame rounding and final-frame padding.
+- Regression test and Android CI #96 passed.
+- Handset CSV confirms exact 880-frame accounting across extractor, MediaCodec, YUV spool, and native encoder.
+- GTA V playback confirmed normal/smooth; no reported audio or visual defect.
+- Remaining limitation: target bitrate/size precision; two-pass retry improved deviation to +12.60% but did not reach the 20,000 kbps request.
+
+
+## M2.4.8 Preview — opt-in adaptive early-stop policy (31 Desember 2026)
+
+- Added experimental early-stop checkbox for >=80% q0 frames and >=83% q0 payload.
+- New policy is opt-in and OFF by default; existing floor and near-floor thresholds remain unchanged.
+- Added native threshold helper, C++ tests, Java policy tests, and CSV metadata.
+- No changes to encoder quantization limits, frame handling, audio path, or BIK output format.
+- Android CI #107 SUCCESS; debug APK artifact uploaded.
+- GTA V validation of the pass-1 early-stop output is still pending.
+
+
+## M2.4.8 Preview — early-stop handset validation (31 Desember 2026)
+
+- Repeated the 1080p60 / 20,000 kbps benchmark with experimental early-stop enabled.
+- CSV confirms 880 extractor, decoded, YUV and native frames; one pass; q0 frame share 81.93%; q0 payload share 84.25%; policy flag 8.
+- Output BIK: 43,643,040 bytes; total conversion 154.579 s; audio present.
+- User confirms playback normal in GTA V.
+- Compared with prior two-pass output, file is +1.03 MB (+2.41%) but skips one retry pass.
+- Early-stop is validated for this sample only and remains opt-in / OFF by default. Low-motion and high-motion test cases remain before merge consideration.
+
+
+## M2.4.8 Preview — low/high source profile diagnostics (1 Jan 2027)
+
+- Recorded low profile: 1082 output frames, one pass, −4.76% target deviation, within tolerance.
+- Recorded high profile: 958 output frames, one pass, +16.53% target deviation, standard floor-saturated flag 1.
+- Both runs retained correct 30→60 fps frame counts and audio-present metadata.
+- Experimental flag-8 early-stop branch did not trigger in either profile; it remains opt-in and unproven for these cases.
+- GTA V playback confirmation pending for both newly generated files.
+
+
+- Confirmed low-profile and high-profile BIK outputs both play normally in GTA V; audio and visuals reported normal.
+- These runs validate source-diversity playback but did not trigger the experimental flag-8 early-stop branch. The branch-specific 1080p60 test remains the direct validation case.
+
+
+## M2.4.8 Preview — final code audit (1 Jan 2027)
+
+- Updated pass-history and rate-stat CSV validators to support near-floor flag 4 and opt-in experimental flag 8.
+- Added synthetic profile-validator regression test and wired it into Android CI.
+- CI #115 passed all tests, Android debug assembly and artifact upload.
+- Audited opt-in UI plumbing, native flag generation, Kotlin retry policy, JNI stats, frame accounting and workflow. No additional blocker found for the experimental feature.
+- GTA V playback confirmed normal for the flag-8, low-motion and high-motion device test files.
+- Signed release packaging remains outstanding; this is still a preview build.
+
+
+## M2.4.8 Preview — PR and signed-release pipeline (1 Jan 2027)
+
+- Android CI now runs on pull requests; latest PR CI #121 passed all tests, debug build and artifact upload.
+- Gradle now supports environment-backed release signing and Gradle-property version metadata.
+- Added manual signed-release workflow restricted to `main`; it validates the keystore, verifies the signed APK, and uploads APK plus SHA-256 checksum.
+- Required repository Actions secrets and release version selection remain pending. No keystore or credentials were added to the repository.
+- Draft PR #1 opened; no merge performed.
+
+
+- CI #124 (push) and #125 (pull request) passed the signed release build test using an ephemeral test keystore; apksigner verification, full test suite, debug APK build and artifact upload passed.
+- Production signing identity remains unconfigured; the workflow is tested but not yet run with the production keystore.
+
+
+- Fixed signed-release workflow environment scope: the Gradle release build now receives the existing production keystore path, store password, key alias, and key password. CI validation pending.

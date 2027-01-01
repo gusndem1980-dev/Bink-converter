@@ -1,3 +1,10 @@
+# M2.4.6 CURRENT CHECKPOINT — 30 Desember 2026
+
+**CI #70 SUCCESS** on `feat/m2.4.6-rate-floor-detection`; rate diagnostics, conversion/export display, isolated intra-mode tests, Android debug assemble and artifact upload all passed. [Workflow run](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52752804883).
+
+**Handset CSV result:** 1920×1080, 60 fps, 14.9 s, 894 frames; 20,000 kbps target; Exact IDCT-only ON, AC refinement OFF, Bundle ON, Motion OFF, Actual-size Feedback ON, Auto retry, profiling ON, audio present Q100. Near-floor policy triggered on pass 1: 717/894 frames at q0 (80.11%) and 51,668,260/59,519,204 payload bytes (86.81%). Retry stopped as `near_floor_saturated`; one pass. BIK 60,277,868 bytes (60.28 MB decimal), video 59,522,828 bytes, 31,996.1 kbps, +59.79% vs 20 Mbps request; elapsed 162.932 s (2:43). This validates early-stop behavior, **not** bitrate-target achievement. User has not yet reported GTA V playback for this exact output; audio presence in CSV does not prove listening/sync.
+
+**Next gate:** user must test this exact exported BIK in GTA V for visual playback and separately check audio/sync. If pass, test a materially different source to validate the 80%/85% heuristic. Keep feature opt-in; do not merge/release or change defaults yet.
 
 
 ## M2.4.5 — 20 Mbps floor diagnostic (30 Desember 2026)
@@ -174,3 +181,97 @@ Tes perangkat: APK M2.4.0 preview, MP4 Full HD benchmark yang sama, output 60 fp
 Source di GitHub adalah rujukan utama; scratch lokal tidak dijadikan ketergantungan. Tidak ada bukti final signed APK, release tag, audit lisensi lengkap atau kompatibilitas lintas device. Histori pra-GitHub diringkas dari README baseline dan laporan tester; rincian yang tidak dapat diverifikasi ditandai, bukan direka.
 
 Lanjutkan secara incremental, satu perubahan besar per milestone. Jika menggunakan akun/asisten lain, berikan URL repository dan akses sah ke repo private; tidak perlu menyalin semua riwayat percakapan.
+
+
+## M2.4.6 GTA V playback confirmation — 30 Desember 2026
+
+User tested the exact 60.28 MB near-floor output in GTA V and reports **visual playback normal and audio normal**. This closes the basic in-game visual/audio playback gate for this sample. Explicit A/V synchronization and stereo-channel integrity were not separately described, so retain those as not independently verified. Next required validation remains a materially different source (motion/detail complexity) to check the 80% frame / 85% q0-payload heuristic before merge or release. Experimental policy remains opt-in.
+
+
+## M2.4.6 two-pass sample playback confirmation — 30 Desember 2026
+
+For the 1080p60 run represented by the uploaded compression-profile.csv, user reports the selected BIK plays normally in GTA V: **visual normal and audio normal**. The CSV records 881 encoded frames, selected pass 2, 42,616,804-byte output, 317,604 ms elapsed, 20,000 kbps target and +12.47% deviation. Pass 1 had 720/881 q0 frames (81.73%) and 35,617,724/42,319,484 q0 payload bytes (84.16%); this misses the current 85% payload threshold, so a retry occurred. Pass 2 reached 809/881 q0 frames (91.83%) and 93.12% q0 payload; max passes was reached. User reports basic visual/audio playback normal. Separate A/V sync and stereo integrity were not explicitly checked.
+
+**Important investigation before further rate-policy tuning:** uploaded MP4 metadata reports 893 decoded video frames at 60 fps over 14.883333 s, while the profile reports 881 encoded frames. This 12-frame discrepancy must be explained; do not infer a confirmed dropped-frame defect yet. M2.4.7 should add source-duration/frame-count diagnostics and compare MediaExtractor/MediaCodec counts before changing the near-floor threshold.
+
+
+## M2.4.7 — Frame accounting diagnostics (30 Desember 2026)
+
+Branch: `feat/m2.4.7-frame-accounting-diagnostics`. No encoder quantization, rate policy, audio path, or frame scheduling behavior was changed. Added counters for MP4 extractor samples, MediaCodec output images, YUV frames written, first/last decoded PTS, source track duration, source FPS metadata, and duration-based expected source/output frame estimates. These values are displayed after conversion and recorded in profile CSV. Added pure-Java duration estimate helper and CI tests. Android CI #89 SUCCESS; debug artifact `bink-converter-debug` is available from [Actions #89](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52762715917).
+
+**Next handset test:** install this debug APK, convert the same 1920×1080/60 fps MP4 with the same settings and CSV profiling enabled, then share the new profile CSV and the displayed frame-accounting line. The purpose is to determine whether the 893-frame ffprobe count differs at MediaExtractor input, MediaCodec output, or YUV output. Do not alter the 85% near-floor threshold until this is understood. Previous BIK outputs from M2.4.6 were reported visually and audibly normal in GTA V.
+
+
+## Frame-accounting finding and final-frame fix — 31 Desember 2026
+
+User's M2.4.7 CSV shows source track duration 14,667,000 us, source FPS 60, output FPS 60; MediaExtractor samples=880, MediaCodec images=880, YUV frames=881, native encoder frames=881. First PTS=0, last PTS=14,650,000 us. The previous duration estimate used ceil(14.667 × 60)=881, although the actual decoded sample count is 880. The decoder's final-frame padding then emitted one extra frame because it treated the rounded track duration as an inclusive timestamp. No frame loss occurred in extractor or decoder; one extra frame was added during final padding.
+
+Correction branch `fix/m2.4.7-final-frame-rounding`: frame count estimate now rounds to nearest frame, and final padding writes only until the computed target frame count. The decoder also rejects timestamps that already exceed the expected count instead of silently appending more. Encoder, rate-control policy, and audio path remain unchanged. CI #96 SUCCESS; debug artifact available at [Actions #96](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52949467903).
+
+**Next test:** install the #96 debug APK and repeat the same MP4 at 60 fps with profiling enabled. Expected frame accounting for this file: extractor 880, MediaCodec 880, YUV 880, native encoder 880. Check GTA V playback visual/audio afterward. Do not merge until device confirmation.
+
+
+## Device validation passed — final-frame fix confirmed (31 Desember 2026)
+
+The same source MP4 was rerun with the M2.4.7 frame-rounding correction. CSV confirms source track duration 14,667,000 us; source/output 60 fps; expected output 880; extractor samples 880; MediaCodec output images 880; YUV frames written 880; native encoder frames 880; first PTS 0; last PTS 14,650,000 us. Frame indices are 0–879 with all three Y/U/V planes present. User confirmed GTA V playback is smooth/normal. The one-frame padding issue is now fixed and device-validated.
+
+Rate-control result: two passes; pass 1 deviation +15.40%; pass 2 selected at adjusted 16,132 kbps, deviation +12.60% against 20,000 kbps request. Target was not reached within configured max passes; best completed output retained. Output 42,614,748 bytes (video 41,285,488 bytes; mux/audio overhead 1,329,260 bytes). Audio present. This is not a playback failure; target-size precision remains a separate optimization item.
+
+Frame-accounting issue: RESOLVED and validated on device. Do not change decoder final-frame logic further without a new regression case.
+
+
+## M2.4.8 — Opt-in early near-floor retry policy (31 Desember 2026)
+
+Branch: `feat/m2.4.8-adaptive-rate-policy`. Added an opt-in checkbox: **Experimental early stop (80% q0 frames / 83% payload)**. It marks a candidate when at least 80% of frames and at least 83% of video payload are encoded at q0. When enabled, a candidate after pass 1 skips the retry and retains the completed pass. The existing standard 90% floor and 80%/85% near-floor policies are unchanged; the new option is OFF by default. Encoder quantization, frame scheduling, audio, and output format are unchanged. This is a heuristic for reducing wasted retry time, not a guaranteed minimum bitrate or proof that a target is infeasible.
+
+**M2.4.8 handset validation — PASS (31 Desember 2026):** Same 1920×1080/60 fps source and 20,000 kbps target, one pass. CSV confirms 880 extractor samples, 880 MediaCodec frames, 880 YUV frames and 880 native frames; frames 0–879 and Y/U/V planes are present. The policy triggered exactly as intended: 721/880 q0 frames (81.93%), q0 payload 35,646,280/42,310,212 bytes (84.25%), `rate_flags=8`, `retry_stop_reason=experimental_near_floor`, `attempted_passes=1`. Video payload 42,313,780 bytes; final BIK 43,643,040 bytes; target deviation +15.40%. Native video encoding 140,133 ms; total conversion 154,579 ms. Audio was present and user reports GTA V playback normal.
+
+Compared with the prior M2.4.7 two-pass result (42,614,748-byte BIK), the early-stop output is 1,028,292 bytes (+2.41%) larger, while avoiding the second retry pass. The previous second pass took 144,849 ms, so roughly 2m25s is a historical estimate of the avoided retry cost, not a directly measured same-run time saving. This validates early-stop as a useful optional faster mode for this source, not as a better compression result. Keep it OFF by default; standard retry remains the default.
+
+Android CI #107 SUCCESS, including C++ early-floor threshold tests, Java retry-policy tests, frame accounting tests, display tests, isolated intra tests, Android debug build and artifact upload. [Actions #107](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52953574113). Debug artifact: `bink-converter-debug`.
+
+**Next:** repeat on at least two different source profiles (low-motion and high-motion) before considering broader policy changes. Keep the experimental option opt-in. Do not merge into `main` until these follow-up cases and regression checks pass.
+
+
+## M2.4.8 source-diversity CSV tests — 1 Jan 2027
+
+Two additional profiles were supplied with experimental early-floor option enabled. Both are 1920×1080, source 30 fps, output 60 fps, target 20,000 kbps, audio quality 100, audio present, actual-size feedback ON, exact IDCT ON, compact bundles ON, maximum two passes.
+
+**Low profile:** duration 18,033,333 us; 541 extractor samples and 541 MediaCodec outputs expanded to 1,082 YUV/native output frames. One pass, video 42,936,992 bytes, final output 44,628,436 bytes, total 88,469 ms, deviation −4.7608%. q0 frames 9/1,082 (0.83%); ceiling frames 755/1,082 (69.78%); q0 payload 262,964/42,932,616 (0.61%); flags=0; stop reason `within_tolerance`. This is a valid normal one-pass result, not an activation test of the experimental early-stop condition.
+
+**High profile:** duration 15,966,666 us; 479 extractor samples and 479 MediaCodec outputs expanded to 958 YUV/native output frames. One pass, video 46,514,328 bytes, final output 47,504,820 bytes, total 194,031 ms, deviation +16.5286%. q0 frames 888/958 (92.69%); q0 payload 43,771,756/46,510,448 (94.11%); flags=1; stop reason `floor_saturated`. The existing standard floor flag took precedence; the new experimental flag 8 did not fire. This is not a direct test of the experimental early-stop branch, although it confirms the encoder reached the existing floor policy on this source.
+
+Both CSVs show extractor samples and MediaCodec frames matching the source estimate, with output frames exactly doubled for 30→60 fps conversion. No frame-accounting mismatch is present. Both report audio present. GTA V playback confirmation for these two new files is still pending.
+
+**Interpretation:** the low profile meets target tolerance without retry. The high profile exceeds target by 16.53% and is floor-saturated; do not lower quantization or force additional retries without a separate visual-quality assessment. The 80%/83% experimental branch has not yet been triggered by either of these two cases. Keep it opt-in and OFF by default. Need one additional test whose profile is between standard near-floor and floor-saturated thresholds, or an equivalent source/target combination, to exercise the new flag-8 branch. Do not alter thresholds based on these two files.
+
+
+**GTA V validation update — 1 Jan 2027:** User confirmed both new low-profile and high-profile BIK files play normally in GTA V. Audio/visual playback was reported normal for both. This closes the playback validation gate for these two source-diversity runs. The low/high runs still did not trigger experimental flag 8; the feature-specific branch remains validated by the earlier 1080p60 test (flag 8, one pass, 43,643,040-byte output, normal GTA V playback). Overall, early-stop has one direct trigger-case validation plus two non-triggering source-diversity playback checks. Keep opt-in and OFF by default.
+
+
+## M2.4.8 final code audit — CI and validator correction (1 Jan 2027)
+
+Audit reviewed the branch diff against main, the Android UI integration, Kotlin retry policy, native flag generation, frame accounting, JNI stats bridge, test coverage and CI workflow. Found one audit defect in auxiliary CSV validators: `check_pass_history.py` and `check_rate_stats.py` did not understand near-floor flag 4 or experimental early-stop flag 8, so valid profiles could be rejected. Corrected both validators to derive expected flags from the CSV policy metadata and added a synthetic 80% q0-frame / 84% q0-payload regression fixture. The new validator test is now part of Android CI.
+
+**Latest CI #115 SUCCESS:** frame accounting tests, native early-floor threshold tests, synthetic CSV validator test (flag 8), Java retry policy tests, conversion/export display tests, isolated intra mode tests, Android debug build and artifact upload all passed. [Actions #115](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/53071669259).
+
+Audit conclusion: no code-level blocker found in the opt-in early-stop path. The option is OFF by default; the original 90/90 floor and 80/85 near-floor policy are retained; flag 8 is generated natively only when opted in and checked again by Kotlin. Audio path and encoder quantization thresholds were not changed by M2.4.8. User device tests confirm the flag-8 1080p60 output, low-motion output and high-motion output play normally in GTA V.
+
+**Release preparation now implemented, but not yet executed:** Android CI runs on push and pull_request. `app/build.gradle.kts` supports release signing from environment variables and Gradle version properties. `.github/workflows/release.yml` provides a manual signed-APK build on `main`, validates the keystore, verifies the APK signature, and uploads the APK plus SHA-256 checksum. Required GitHub Actions secrets still need to be configured by the repository owner; versionCode/versionName must be chosen at dispatch. Do not put keystore material in the repository.
+
+Branch remains separate from `main`; no merge performed.
+
+
+## PR validation and signed-release pipeline setup (1 Jan 2027)
+
+Draft PR #1 is open against `main`: https://github.com/gusndem1980-dev/Bink-converter/pull/1. Added `pull_request` to the Android CI triggers; the latest PR run #121 on commit `3d39aec7` succeeded, including all tests, `:app:assembleDebug`, and artifact upload. App Gradle now supports protected release signing via environment variables and version metadata via Gradle properties. Added manual `.github/workflows/release.yml` for signed APK assembly on `main`, signature verification, and APK SHA-256 checksum artifact. The release workflow has not yet been executed because repository secrets have not been configured. Required secret names: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. No keystore file is present in the repository.
+
+
+## Signed-release build configuration validation — 1 Jan 2027
+
+Latest PR CI #125 on commit `bb92795e` passed. It generated an ephemeral CI-only RSA keystore, built `:app:assembleRelease` with version metadata supplied via Gradle properties, verified the APK signature with `apksigner`, then passed the full test suite, debug APK assembly and artifact upload. Push CI #124 also passed. This validates the release signing/build configuration, not the production keystore or production signing identity. Production release remains pending the repository owner's four GitHub Actions secrets and a chosen release version. PR #1 remains Draft and unmerged.
+
+
+## Production signing workflow follow-up — 1 Jan 2027
+
+Review identified that the production signing secrets were validated in one workflow step but the Gradle assemble step did not receive the password, alias, and key-password environment variables required by `app/build.gradle.kts`. The release workflow now explicitly supplies `BINK_KEYSTORE_PATH`, `BINK_KEYSTORE_PASSWORD`, `BINK_KEY_ALIAS`, and `BINK_KEY_PASSWORD` to the signed APK build step, using the existing repository secrets. The fix is committed on the feature branch and awaits fresh CI validation. Do not merge or dispatch a production release until that validation passes.
