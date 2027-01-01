@@ -322,3 +322,17 @@ The 83% threshold is experimental. It does not mathematically prove that the req
 - [x] Record source-diversity playback regression coverage; low profile stayed within tolerance, high profile stopped at standard compression floor.
 - [x] Confirm one direct experimental flag-8 trigger-case had already passed GTA V playback in the 1080p60 benchmark.
 - [ ] Keep early-stop opt-in and OFF by default; do not merge until the feature scope and release decision are reviewed.
+
+
+## Final M2.4.8 code audit — 1 Jan 2027
+
+- [x] Audit Kotlin UI option plumbing and ensure opt-in state is passed to native encoder.
+- [x] Audit native prefix parsing, per-run reset, flag 8 threshold and existing floor/near-floor precedence.
+- [x] Audit Kotlin Stats validation and retry decision ordering.
+- [x] Audit frame-accounting patch and existing regression tests.
+- [x] Fix stale CSV validators to understand flags 4 and 8.
+- [x] Add synthetic flag-8 profile validator regression test and run it in CI.
+- [x] Android CI #115 SUCCESS, including debug APK build and artifact upload.
+- [x] Confirm low-motion, high-motion and flag-8 outputs play normally in GTA V (user testing).
+- [ ] Keep branch unmerged pending final release decision.
+- [ ] Prepare signed release build separately: confirm keystore/signing workflow, update app version metadata, inspect release packaging/minification, and upload signed release artifact.

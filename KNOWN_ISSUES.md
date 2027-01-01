@@ -168,3 +168,12 @@ Low profile meets target tolerance (−4.76%), so early retry is unnecessary. Hi
 
 
 **Playback status update — 1 Jan 2027:** Both low-profile and high-profile BIK outputs are now confirmed normal in GTA V. No playback issue was reported. The flag-8 early-stop branch was not triggered by those two profiles, but was directly exercised and passed GTA V playback in the earlier 1080p60 benchmark. Current limitation is source coverage for the experimental trigger itself, not general playback compatibility. Keep feature opt-in.
+
+
+## Release packaging gate — still open (1 Jan 2027)
+
+The branch CI currently assembles and uploads a debug APK only. App metadata remains `versionName=0.4-conversion-preview`, `versionCode=4`; no release signing configuration or signed-release workflow is present. This does not block debug/device validation or code audit, but it blocks calling the repository ready for a public final release. Set up signing using protected GitHub secrets or a secure local signing process; never commit keystore or passwords.
+
+## Resolved in final code audit — stale CSV validators (1 Jan 2027)
+
+`check_pass_history.py` and `check_rate_stats.py` now validate the near-floor flag 4 and experimental flag 8 using policy metadata. Synthetic flag-8 regression test is part of CI #115 and passed.

@@ -247,3 +247,16 @@ Both CSVs show extractor samples and MediaCodec frames matching the source estim
 
 
 **GTA V validation update — 1 Jan 2027:** User confirmed both new low-profile and high-profile BIK files play normally in GTA V. Audio/visual playback was reported normal for both. This closes the playback validation gate for these two source-diversity runs. The low/high runs still did not trigger experimental flag 8; the feature-specific branch remains validated by the earlier 1080p60 test (flag 8, one pass, 43,643,040-byte output, normal GTA V playback). Overall, early-stop has one direct trigger-case validation plus two non-triggering source-diversity playback checks. Keep opt-in and OFF by default.
+
+
+## M2.4.8 final code audit — CI and validator correction (1 Jan 2027)
+
+Audit reviewed the branch diff against main, the Android UI integration, Kotlin retry policy, native flag generation, frame accounting, JNI stats bridge, test coverage and CI workflow. Found one audit defect in auxiliary CSV validators: `check_pass_history.py` and `check_rate_stats.py` did not understand near-floor flag 4 or experimental early-stop flag 8, so valid profiles could be rejected. Corrected both validators to derive expected flags from the CSV policy metadata and added a synthetic 80% q0-frame / 84% q0-payload regression fixture. The new validator test is now part of Android CI.
+
+**Latest CI #115 SUCCESS:** frame accounting tests, native early-floor threshold tests, synthetic CSV validator test (flag 8), Java retry policy tests, conversion/export display tests, isolated intra mode tests, Android debug build and artifact upload all passed. [Actions #115](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/53071669259).
+
+Audit conclusion: no code-level blocker found in the opt-in early-stop path. The option is OFF by default; the original 90/90 floor and 80/85 near-floor policy are retained; flag 8 is generated natively only when opted in and checked again by Kotlin. Audio path and encoder quantization thresholds were not changed by M2.4.8. User device tests confirm the flag-8 1080p60 output, low-motion output and high-motion output play normally in GTA V.
+
+**Not final-release ready yet:** repository CI currently builds only a debug APK. `app/build.gradle.kts` still identifies the app as `0.4-conversion-preview` / versionCode 4 and contains no release signing configuration; there is no signed release workflow in `.github/workflows`. Before public release, confirm signing/keystore handling, versionCode/versionName, minification/packaging and create a signed release artifact workflow. Do not put keystore material in the repository.
+
+Branch remains separate from `main`; no merge performed.

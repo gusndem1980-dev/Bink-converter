@@ -435,3 +435,14 @@ Low profile: target within tolerance; one pass is expected. High profile: standa
 ## Low/high profile GTA V playback confirmation — 1 Jan 2027
 
 User confirmed both BIK outputs (low profile and high profile) play normally in GTA V. This completes the in-game playback check for the two source-diversity tests. Their rate-control stop reasons remain distinct: low profile `within_tolerance` (flags 0), high profile `floor_saturated` (flags 1). Neither directly exercised the experimental flag-8 branch. The separate earlier 1080p60 run directly exercised flag 8 and also passed GTA V playback.
+
+
+## Final code audit and CSV validator regression — 1 Jan 2027
+
+Audit found stale auxiliary validators: pass-history validation accepted only legacy/near-floor flags and rate-stat validation only counted floor/ceiling flags. Both could reject valid experimental flag-8 profiles. Fixed them to read `rate_floor_policy` and `experimental_early_floor83_enabled`, calculate flags 1/2/4/8 consistently with native code, and added `tests/test_profile_validators.py` with a synthetic 100-frame case (80 q0 frames, 84% q0 payload) that must resolve to flag 8. CI now runs this regression.
+
+**Android CI #115 SUCCESS:** frame accounting; C++ early-floor thresholds; profile validator fixture including flag 8; Java rate diagnostics; conversion/export display; isolated intra modes; `:app:assembleDebug`; artifact upload. [Workflow #115](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/53071669259).
+
+Code audit checked the Kotlin option plumbing, native prefix parsing and flag generation, JNI stats bridge, retry decision ordering, frame-count handling, workflow and build config. No additional code blocker found for the opt-in early-stop feature. The option remains OFF by default. Device playback evidence: flag-8 1080p60 test, low-motion test and high-motion test all reported normal in GTA V.
+
+Release packaging is not audited as complete: CI produces debug APK only; versionName remains `0.4-conversion-preview` (versionCode 4), no release signing config/workflow exists. Signed release is a separate remaining gate.

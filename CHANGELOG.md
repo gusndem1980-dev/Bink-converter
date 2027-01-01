@@ -349,3 +349,13 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 
 - Confirmed low-profile and high-profile BIK outputs both play normally in GTA V; audio and visuals reported normal.
 - These runs validate source-diversity playback but did not trigger the experimental flag-8 early-stop branch. The branch-specific 1080p60 test remains the direct validation case.
+
+
+## M2.4.8 Preview — final code audit (1 Jan 2027)
+
+- Updated pass-history and rate-stat CSV validators to support near-floor flag 4 and opt-in experimental flag 8.
+- Added synthetic profile-validator regression test and wired it into Android CI.
+- CI #115 passed all tests, Android debug assembly and artifact upload.
+- Audited opt-in UI plumbing, native flag generation, Kotlin retry policy, JNI stats, frame accounting and workflow. No additional blocker found for the experimental feature.
+- GTA V playback confirmed normal for the flag-8, low-motion and high-motion device test files.
+- Signed release packaging remains outstanding; this is still a preview build.
