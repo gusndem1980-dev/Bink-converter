@@ -231,3 +231,16 @@ Compared with the prior M2.4.7 two-pass result (42,614,748-byte BIK), the early-
 Android CI #107 SUCCESS, including C++ early-floor threshold tests, Java retry-policy tests, frame accounting tests, display tests, isolated intra tests, Android debug build and artifact upload. [Actions #107](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/52953574113). Debug artifact: `bink-converter-debug`.
 
 **Next:** repeat on at least two different source profiles (low-motion and high-motion) before considering broader policy changes. Keep the experimental option opt-in. Do not merge into `main` until these follow-up cases and regression checks pass.
+
+
+## M2.4.8 source-diversity CSV tests — 1 Jan 2027
+
+Two additional profiles were supplied with experimental early-floor option enabled. Both are 1920×1080, source 30 fps, output 60 fps, target 20,000 kbps, audio quality 100, audio present, actual-size feedback ON, exact IDCT ON, compact bundles ON, maximum two passes.
+
+**Low profile:** duration 18,033,333 us; 541 extractor samples and 541 MediaCodec outputs expanded to 1,082 YUV/native output frames. One pass, video 42,936,992 bytes, final output 44,628,436 bytes, total 88,469 ms, deviation −4.7608%. q0 frames 9/1,082 (0.83%); ceiling frames 755/1,082 (69.78%); q0 payload 262,964/42,932,616 (0.61%); flags=0; stop reason `within_tolerance`. This is a valid normal one-pass result, not an activation test of the experimental early-stop condition.
+
+**High profile:** duration 15,966,666 us; 479 extractor samples and 479 MediaCodec outputs expanded to 958 YUV/native output frames. One pass, video 46,514,328 bytes, final output 47,504,820 bytes, total 194,031 ms, deviation +16.5286%. q0 frames 888/958 (92.69%); q0 payload 43,771,756/46,510,448 (94.11%); flags=1; stop reason `floor_saturated`. The existing standard floor flag took precedence; the new experimental flag 8 did not fire. This is not a direct test of the experimental early-stop branch, although it confirms the encoder reached the existing floor policy on this source.
+
+Both CSVs show extractor samples and MediaCodec frames matching the source estimate, with output frames exactly doubled for 30→60 fps conversion. No frame-accounting mismatch is present. Both report audio present. GTA V playback confirmation for these two new files is still pending.
+
+**Interpretation:** the low profile meets target tolerance without retry. The high profile exceeds target by 16.53% and is floor-saturated; do not lower quantization or force additional retries without a separate visual-quality assessment. The 80%/83% experimental branch has not yet been triggered by either of these two cases. Keep it opt-in and OFF by default. Need one additional test whose profile is between standard near-floor and floor-saturated thresholds, or an equivalent source/target combination, to exercise the new flag-8 branch. Do not alter thresholds based on these two files.

@@ -160,3 +160,8 @@ The tested 20,000 kbps request required two passes. Pass 2 used 16,132 kbps and 
 ## M2.4.8 early-stop policy — validated with limited source coverage (31 Desember 2026)
 
 The 80% q0-frame / 83% q0-payload early-stop option passed a same-source handset test and GTA V playback check. CSV confirms one pass, flag bit 8, 880/880 frame accounting, audio present, final output 43.64 MB and +15.40% target deviation. The file is 1.03 MB larger than the prior two-pass result but avoids the retry. This is a speed/size trade-off, not better rate accuracy. Keep the option OFF by default until additional low-motion and high-motion source tests are completed. No known playback or frame-accounting issue in the tested case.
+
+
+## M2.4.8 source-diversity test status — 1 Jan 2027
+
+Low profile meets target tolerance (−4.76%), so early retry is unnecessary. High profile is standard floor-saturated (92.69% q0 frames, 94.11% q0 payload, flag 1) and target deviation remains +16.53%. Neither test exercised the experimental flag-8 branch. Need a profile that falls between standard near-floor/floor-saturated policy and the experimental 80%/83% candidate. GTA V playback confirmation for both files is pending. Do not change thresholds or quantization limits based on these two samples.

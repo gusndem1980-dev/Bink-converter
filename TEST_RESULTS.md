@@ -408,3 +408,25 @@ Device test pending: same source and settings, experimental checkbox ON, export 
 Compared with the prior M2.4.7 two-pass output (42,614,748 bytes), this one-pass output is 1,028,292 bytes (+2.413%) larger. The prior second pass took 144,849 ms, giving an estimated retry time avoided of about 2m25s; this is a cross-run estimate, not a controlled same-run comparison. The target remains unmet (+15.40%), so this feature is a speed/size trade-off rather than an improvement in bitrate precision.
 
 **Decision:** mark the experimental early-stop feature device-validated for this source. Keep it opt-in and OFF by default. More source diversity testing (low-motion and high-motion) is required before changing defaults or merging to main.
+
+
+## M2.4.8 low-motion and high-motion CSV profiles — 1 Jan 2027
+
+Both runs used 1920×1080, 30 fps source to 60 fps output, 20,000 kbps target, audio quality 100, actual-size feedback ON, exact IDCT ON, compact bundles ON, early-floor option enabled, max passes 2.
+
+| Metric | Low profile | High profile |
+|---|---:|---:|
+| Duration | 18.033333 s | 15.966666 s |
+| Extractor / MediaCodec | 541 / 541 | 479 / 479 |
+| YUV / native output frames | 1,082 / 1,082 | 958 / 958 |
+| Video bytes | 42,936,992 | 46,514,328 |
+| Final output bytes | 44,628,436 | 47,504,820 |
+| Total elapsed | 88,469 ms | 194,031 ms |
+| Target deviation | −4.7608% | +16.5286% |
+| q0 frames | 9/1,082 (0.83%) | 888/958 (92.69%) |
+| q0 payload | 262,964/42,932,616 (0.61%) | 43,771,756/46,510,448 (94.11%) |
+| rate flags | 0 | 1 |
+| stop reason | within_tolerance | floor_saturated |
+| Audio present | yes | yes |
+
+Low profile: target within tolerance; one pass is expected. High profile: standard floor-saturated flag (1) triggered at 92.69% q0 frames and 94.11% q0 payload. The new experimental flag 8 did not trigger because standard floor policy took precedence. Thus neither run directly exercised the experimental 80%/83% branch. Both runs have correct frame accounting for 30→60 fps (input decoded frames 541/479; output frames 1,082/958). GTA V playback confirmation for these two files pending.

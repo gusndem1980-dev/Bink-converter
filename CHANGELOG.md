@@ -336,3 +336,12 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - User confirms playback normal in GTA V.
 - Compared with prior two-pass output, file is +1.03 MB (+2.41%) but skips one retry pass.
 - Early-stop is validated for this sample only and remains opt-in / OFF by default. Low-motion and high-motion test cases remain before merge consideration.
+
+
+## M2.4.8 Preview — low/high source profile diagnostics (1 Jan 2027)
+
+- Recorded low profile: 1082 output frames, one pass, −4.76% target deviation, within tolerance.
+- Recorded high profile: 958 output frames, one pass, +16.53% target deviation, standard floor-saturated flag 1.
+- Both runs retained correct 30→60 fps frame counts and audio-present metadata.
+- Experimental flag-8 early-stop branch did not trigger in either profile; it remains opt-in and unproven for these cases.
+- GTA V playback confirmation pending for both newly generated files.

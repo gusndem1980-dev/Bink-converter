@@ -304,3 +304,15 @@ M2.4.5 (28 Desember 2026): opt-in Exact IDCT-only mode isolates the already exis
 - [ ] Test at least one low-motion and one high-motion source before considering merge or threshold changes.
 
 The 83% threshold is experimental. It does not mathematically prove that the requested bitrate is impossible. Do not change q limits or lower visual quality to force a target without a separate quality acceptance test.
+
+
+## M2.4.8 source-diversity testing — 1 Jan 2027
+
+- [x] Low profile CSV: one pass, −4.76% deviation, 1,082/1,082 output frame accounting, within tolerance.
+- [x] High profile CSV: one pass, +16.53% deviation, 958/958 output frame accounting, standard floor-saturated flag 1.
+- [x] Confirm audio present in both CSV metadata.
+- [x] Confirm neither profile has frame-accounting mismatch.
+- [x] Confirm experimental flag 8 did not trigger: low stopped within tolerance; high stopped by standard floor flag 1.
+- [ ] Confirm both newly generated BIK files play normally in GTA V, including audio.
+- [ ] Find a source/target combination that reaches the experimental 80% q0-frame / 83% q0-payload candidate without triggering standard floor flags, then validate flag 8 and one-pass behavior.
+- [ ] Keep experimental policy opt-in and OFF by default until branch-specific trigger and multiple source profiles are validated.
