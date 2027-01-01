@@ -489,3 +489,12 @@ Review identified that the production signing secrets were validated in one work
 - Version: `0.4.8`; versionCode: `5`.
 - Owner installed the production-signed APK and confirmed app identity/version/signature and app operation are normal.
 - Result: **PASS**. Device validation completed. GTA V playback/conversion validation was part of the preceding in-game test history; no new regression was reported for this production APK.
+
+
+## CI signed artifact packaging — implementation committed, test pending (1 Jan 2027)
+
+- Workflow change: `.github/workflows/android.yml`.
+- Expected push/manual artifacts: `bink-converter-debug` and `bink-converter-signed-release` (APK plus SHA-256 checksum).
+- Signed build uses the configured production keystore secrets and is verified with `apksigner --print-certs`.
+- Pull requests deliberately upload Debug only.
+- This entry records workflow configuration only. Build success, artifact presence, signature identity, installation, and in-game playback must be confirmed from the next run and device test; none are claimed yet.

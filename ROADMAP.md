@@ -383,3 +383,9 @@ The 83% threshold is experimental. It does not mathematically prove that the req
 - [ ] Continue Dark Graphite + Electric Blue UI theme refresh.
 - [ ] Simplify Convert screen into main settings plus expandable Advanced Settings without removing experimental controls.
 - [ ] Keep all engine defaults, conversion behavior, audio path, export, cancellation, and diagnostics unchanged during UI work.
+
+
+- [x] Update Android CI to upload both Debug APK and production-signed Release APK on push/manual dispatch.
+- [x] Keep production keystore/passwords in GitHub Secrets and limit signed artifact generation to non-PR events.
+- [ ] Verify the next CI run uploads both artifacts and the Release APK passes production signature verification.
+- [ ] Install the signed CI APK on-device (versionCode 6) and verify launcher icon, app identity, conversion, audio, export, and GTA V playback.

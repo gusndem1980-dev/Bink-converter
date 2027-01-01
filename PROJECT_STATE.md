@@ -305,3 +305,11 @@ The owner confirmed the signed production APK was installed successfully and the
 - Owner supplied the official Bink Converter logo artwork (red Gothic monogram with the `bink converter` wordmark).
 - For launcher legibility, the red monogram is extracted as an Android VectorDrawable foreground on a graphite adaptive-icon background. The full wordmark is retained as the source brand artwork for future splash/About placement; the tiny wordmark is intentionally not forced into the launcher icon.
 - Manifest now references the adaptive launcher icon. UI theme and Convert screen layout remain separate follow-up work; conversion engine/defaults are unchanged.
+
+
+## CI artifact packaging update — 1 Jan 2027
+
+- Updated `.github/workflows/android.yml` to upload two APK artifacts on push/workflow_dispatch: `bink-converter-debug` and `bink-converter-signed-release`.
+- The signed artifact uses the already configured production secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`; keystore bytes remain runner-local and are never committed.
+- Pull-request runs intentionally build/upload Debug only, so fork PRs do not require production signing secrets.
+- CI signed preview is versionName `0.4.9-ci`, versionCode `6` (following installed production v0.4.8 / code 5). The workflow change is committed; its first run and device verification are pending.

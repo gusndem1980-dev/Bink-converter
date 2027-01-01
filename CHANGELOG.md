@@ -408,3 +408,11 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - Added adaptive launcher icon using the supplied red Bink Converter monogram on a graphite background.
 - Updated Android manifest icon and roundIcon references.
 - No conversion engine, encoding parameter, or UI control behavior changed.
+
+
+## Unreleased — CI signed artifact packaging
+
+- Android CI now uploads both Debug APK and production-signed Release APK for push/manual runs.
+- Release signing reuses the existing GitHub Secrets; no keystore or password is stored in the repository.
+- Pull-request runs remain Debug-only.
+- CI preview release version set to 0.4.9-ci (versionCode 6); no encoder or conversion behavior changed.

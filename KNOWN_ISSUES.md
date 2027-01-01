@@ -221,3 +221,10 @@ No app-level issue was reported during installation and device verification of t
 
 - Launcher icon vector has been added but has not yet been verified on a physical Android launcher. Check adaptive mask clipping and icon size on-device before merging.
 - The complete logo wordmark is not part of the launcher glyph because it would be unreadable at launcher size; reserve the full artwork for splash/About/README placement.
+
+
+## CI signed artifact packaging — verification pending
+
+- The Android CI workflow has been changed to upload both Debug and production-signed Release APK artifacts on push/manual dispatch.
+- The first run after this change has not yet verified artifact upload or production signing. If the signed step fails, check that the existing secret names exactly match `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`; do not expose secret values in logs or commit them.
+- Pull-request workflows intentionally omit the signed artifact.
