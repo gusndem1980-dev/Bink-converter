@@ -372,3 +372,6 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 
 - CI #124 (push) and #125 (pull request) passed the signed release build test using an ephemeral test keystore; apksigner verification, full test suite, debug APK build and artifact upload passed.
 - Production signing identity remains unconfigured; the workflow is tested but not yet run with the production keystore.
+
+
+- Fixed signed-release workflow environment scope: the Gradle release build now receives the existing production keystore path, store password, key alias, and key password. CI validation pending.

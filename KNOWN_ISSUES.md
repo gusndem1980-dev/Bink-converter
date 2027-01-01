@@ -187,3 +187,8 @@ Android CI now runs on `pull_request` in addition to push and manual dispatch. D
 ## Update — signed-release configuration CI validation (1 Jan 2027)
 
 The release Gradle configuration and signing workflow were successfully exercised in CI with an ephemeral, non-production keystore. PR CI #125 and push CI #124 both passed release APK assembly and apksigner verification, plus the full test suite and debug build. Production signing is still pending secure Actions secret setup and version selection; CI test signing does not validate the production certificate or key continuity.
+
+
+## Resolved in feature branch; validation pending
+
+The signed-release workflow previously validated the production keystore in one step but did not re-expose all signing variables to the Gradle build step. This is corrected by explicitly passing the signing environment variables to `Assemble signed release APK`. Await CI validation before merge or production dispatch.
