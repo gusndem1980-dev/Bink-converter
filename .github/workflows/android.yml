@@ -43,6 +43,8 @@ jobs:
           mkdir -p /tmp/bink-rate-policy-tests
           g++ -std=c++17 -O2 tests/RatePolicyTest.cpp -o /tmp/bink-rate-policy-tests/run
           /tmp/bink-rate-policy-tests/run
+      - name: Test profile validators including experimental flag 8
+        run: python3 tests/test_profile_validators.py
       - name: Test rate diagnostics policy
         run: |
           mkdir -p /tmp/bink-rate-tests
