@@ -182,3 +182,8 @@ The signed-release build pipeline is now present but has not yet been executed. 
 ## Resolved — pull request CI trigger (1 Jan 2027)
 
 Android CI now runs on `pull_request` in addition to push and manual dispatch. Draft PR #1 latest CI #121 passed. Signed release workflow setup is complete, but its execution is pending repository secret configuration and a version choice.
+
+
+## Update — signed-release configuration CI validation (1 Jan 2027)
+
+The release Gradle configuration and signing workflow were successfully exercised in CI with an ephemeral, non-production keystore. PR CI #125 and push CI #124 both passed release APK assembly and apksigner verification, plus the full test suite and debug build. Production signing is still pending secure Actions secret setup and version selection; CI test signing does not validate the production certificate or key continuity.

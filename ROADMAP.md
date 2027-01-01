@@ -348,3 +348,7 @@ The 83% threshold is experimental. It does not mathematically prove that the req
 - [ ] Configure repository Actions secrets for the signing keystore and passwords.
 - [ ] Select release versionName/versionCode and execute signed release workflow after merge to `main`.
 - [ ] Install and test the signed release APK before publishing a GitHub Release.
+
+
+- [x] Validate signed release build configuration in CI using an ephemeral test keystore; APK signature verification passed in PR CI #125 and push CI #124.
+- [ ] Configure production signing secrets and run the signed-release workflow on `main` after merge approval.

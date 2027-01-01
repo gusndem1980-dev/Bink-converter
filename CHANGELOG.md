@@ -368,3 +368,7 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - Added manual signed-release workflow restricted to `main`; it validates the keystore, verifies the signed APK, and uploads APK plus SHA-256 checksum.
 - Required repository Actions secrets and release version selection remain pending. No keystore or credentials were added to the repository.
 - Draft PR #1 opened; no merge performed.
+
+
+- CI #124 (push) and #125 (pull request) passed the signed release build test using an ephemeral test keystore; apksigner verification, full test suite, debug APK build and artifact upload passed.
+- Production signing identity remains unconfigured; the workflow is tested but not yet run with the production keystore.
