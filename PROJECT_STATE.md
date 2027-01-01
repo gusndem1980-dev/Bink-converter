@@ -282,7 +282,7 @@ Review identified that the production signing secrets were validated in one work
 - PR #1 M2.4.8 merged into `main` as merge commit `2f23d087` after the production signing environment-scope fix.
 - Push CI #132 and PR CI #133 passed on the final feature-branch head. Main push CI #134 passed after merge, including signed-release build configuration verification with an ephemeral test key, all native/Kotlin regression tests, debug APK assembly, and artifact upload.
 - The repository owner configured the four production signing secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`.
-- Production-signed APK has not yet been generated. The manual workflow requires a selected version name and monotonically increasing version code.
+- Production-signed APK version 0.4.8 (versionCode 5) has been generated, signature-verified, and tested on-device.
 - Created the next isolated development branch `feat/ui-theme-refresh` from the merged `main` baseline.
 
 
@@ -291,5 +291,10 @@ Review identified that the production signing secrets were validated in one work
 - Manual workflow run #1 completed successfully on `main` at commit `6704e7ce1680f7b007f37bc5bdf8e990b3c1613b38a39f7c46ac194f3529f144` using versionName `0.4.8` and versionCode `5`.
 - Production keystore validation, signed Release APK assembly, `apksigner` signature verification, and SHA-256 checksum generation all passed.
 - Artifact `Bink-Converter-0.4.8-signed` uploaded successfully (1,083,405 bytes; expires 31 Jan 2027).
-- This is a signed Actions artifact, not yet a published GitHub Release. Device installation, app identity/version/signature continuity, and in-game conversion playback still require owner testing before publication.
+- The owner installed and tested the production-signed APK on-device on 1 Jan 2027. App identity/version/signature continuity and normal app operation were confirmed. The signed artifact is validated and ready for GitHub Release publication.
 - Workflow run: https://github.com/gusndem1980-dev/Bink-converter/actions/runs/53078563276
+
+
+## Production APK device verification — 1 Jan 2027
+
+The owner confirmed the signed production APK was installed successfully and the app remains normal. App identity, version, signature continuity, and overall operation matched expectations. Device validation is complete; next development work is UI/theme refresh on `feat/ui-theme-refresh`. The signed Actions artifact has been validated; publishing the GitHub Release is a separate remaining publication step.
