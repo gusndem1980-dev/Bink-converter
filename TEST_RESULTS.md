@@ -514,3 +514,10 @@ Device validation required:
 - BIK export, CSV export, export cancellation and summary persistence.
 - Representative GTA V visual/audio playback.
 
+
+## M2.4.9 UI refresh — CI and owner verification (1 Jan 2027)
+
+- Android CI [#149](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/53086431809): **PASS** at commit `3bd53949`. Both Debug and production-signed Release artifacts were confirmed present; signing verification and automated tests passed.
+- Owner reports APK and UI match expectations, with no bugs encountered. Launcher icon had already been confirmed on device. **PASS for reported device/UI verification.**
+- No independent per-control checklist or new GTA V visual/audio/sync result for this exact UI build was supplied in this report. A representative conversion/export/playback regression remains the final pre-merge gate; prior encoder playback tests remain valid historical evidence.
+- No engine changes or release publication are made by this documentation update.
