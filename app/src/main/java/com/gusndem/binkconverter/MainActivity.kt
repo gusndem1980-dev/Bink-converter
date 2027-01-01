@@ -3,6 +3,15 @@ package com.gusndem.binkconverter
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -44,6 +53,12 @@ class MainActivity : Activity() {
  private lateinit var audio: CheckBox
   private lateinit var experimentalInter: CheckBox
  private lateinit var progress: ProgressBar
+ private lateinit var sourceInfo: TextView
+ private lateinit var videoQualityLabel: TextView
+ private lateinit var audioQualityLabel: TextView
+ private lateinit var advancedToggle: TextView
+ private lateinit var advancedContainer: LinearLayout
+ private var advancedExpanded = false
  private val tick = object : Runnable {
   override fun run() {
    if (busy && stage in 2..3) {
@@ -54,58 +69,360 @@ class MainActivity : Activity() {
    handler.postDelayed(this,200)
   }
  }
+ private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+ private fun rounded(fill: Int, stroke: Int, radiusDp: Float): GradientDrawable =
+  GradientDrawable().apply {
+   setColor(fill)
+   cornerRadius = dp(radiusDp.toInt()).toFloat()
+   setStroke(dp(1), stroke)
+  }
+
+ private fun makeText(value: String, size: Float, color: Int, bold: Boolean): TextView =
+  TextView(this).apply {
+   text = value
+   textSize = size
+   setTextColor(color)
+   typeface = if (bold) Typeface.create("sans-serif", Typeface.BOLD) else Typeface.create("sans-serif", Typeface.NORMAL)
+   includeFontPadding = true
+  }
+
+ private fun fieldLabel(value: String): TextView =
+  makeText(value, 13f, Color.parseColor("#B6C4D4"), true).apply {
+   setPadding(dp(1), dp(2), 0, 0)
+  }
+
+ private fun matchWrap(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(-1, -2)
+
+ private fun addCard(parent: LinearLayout, heading: String, description: String): LinearLayout {
+  val card = LinearLayout(this).apply {
+   orientation = LinearLayout.VERTICAL
+   setPadding(dp(17), dp(16), dp(17), dp(17))
+   background = rounded(Color.parseColor("#192330"), Color.parseColor("#2B3B4E"), 16f)
+  }
+  parent.addView(card, matchWrap().apply { bottomMargin = dp(13) })
+  card.addView(makeText(heading, 12f, Color.parseColor("#8CC7FF"), true))
+  card.addView(makeText(description, 12f, Color.parseColor("#91A4BB"), false).apply {
+   setPadding(0, dp(5), 0, 0)
+  })
+  return card
+ }
+
+ private fun styleButton(button: Button, fill: Int, textColor: Int, stroke: Int) {
+  val shape = rounded(fill, stroke, 12f)
+  button.background = RippleDrawable(ColorStateList.valueOf(Color.parseColor("#507BA6")), shape, null)
+  button.setTextColor(textColor)
+  button.textSize = 14f
+  button.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+  button.isAllCaps = false
+  button.minHeight = dp(50)
+  button.setPadding(dp(16), dp(10), dp(16), dp(10))
+  button.stateListAnimator = null
+ }
+
+ private fun makeCheck(label: String): CheckBox =
+  CheckBox(this).apply {
+   text = label
+   textSize = 13f
+   setTextColor(Color.parseColor("#D7E1EC"))
+   buttonTintList = ColorStateList.valueOf(Color.parseColor("#168BFF"))
+   isChecked = false
+   setPadding(0, dp(5), 0, dp(5))
+  }
+
+ private fun makeSlider(initial: Int): SeekBar =
+  SeekBar(this).apply {
+   max = 100
+   progress = initial
+   progressTintList = ColorStateList.valueOf(Color.parseColor("#168BFF"))
+   progressBackgroundTintList = ColorStateList.valueOf(Color.parseColor("#34465C"))
+   thumbTintList = ColorStateList.valueOf(Color.parseColor("#8CC7FF"))
+  }
+
+ private fun displayName(uri: Uri): String {
+  return runCatching {
+   contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+    if (cursor.moveToFirst()) cursor.getString(0) else null
+   }
+  }.getOrNull() ?: "MP4 selected"
+ }
+
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
-  val panel = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(32,48,32,32) }
-  fun label(s:String)=TextView(this).apply { text=s; panel.addView(this) }
-  fun button(s:String, action:()->Unit)=Button(this).apply { text=s; setOnClickListener { action() }; panel.addView(this) }
-  fun slider(s:String, initial:Int):SeekBar {
-   val l=label("$s: $initial")
-   return SeekBar(this).apply { max=100; progress=initial; panel.addView(this); setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
-    override fun onProgressChanged(b:SeekBar?, p:Int, user:Boolean){l.text="$s: $p"}
-    override fun onStartTrackingTouch(b:SeekBar?){}; override fun onStopTrackingTouch(b:SeekBar?){}
-   }) }
+  window.statusBarColor = Color.parseColor("#10151D")
+  window.navigationBarColor = Color.parseColor("#10151D")
+  window.decorView.systemUiVisibility = 0
+  window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+
+  val scroll = ScrollView(this).apply {
+   setBackgroundColor(Color.parseColor("#10151D"))
+   isFillViewport = true
+   clipToPadding = false
   }
-  label("Bink Converter — M2.4.8 preview")
-  pick=button("Select MP4") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type="video/mp4"; addCategory(Intent.CATEGORY_OPENABLE) },101) }
-  label("Output FPS (1–60)")
-  fps=EditText(this).apply { inputType=2; setText("30"); panel.addView(this) }
-  label("Video encoding mode")
-  mode=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,arrayOf("Quality","Video bitrate (kbps)","Target file size (MB, approximate)","Lossless (very large output)")); panel.addView(this) }
-  targetLabel=label("Target video bitrate (kbps)")
-  target=EditText(this).apply { inputType=8194; setText("5000"); panel.addView(this) }
-  vq=slider("Video quality",50); aq=slider("Audio quality",100)
-  experimentalInter=CheckBox(this).apply { text="Experimental Motion Inter DCT (test)"; isChecked=false; panel.addView(this) }
-  compactBundles=CheckBox(this).apply { text="Experimental Bundle Compression (test)"; isChecked=false; panel.addView(this) }
-  intraRefine=CheckBox(this).apply { text="Experimental Intra AC Refinement (Exact IDCT + pruning)"; isChecked=false; panel.addView(this) }
-  intraExactOnly=CheckBox(this).apply { text="Experimental Exact IDCT only (no AC pruning)"; isChecked=false; panel.addView(this) }
-  intraRefine.setOnCheckedChangeListener { _,checked->if(checked)intraExactOnly.isChecked=false }
-  intraExactOnly.setOnCheckedChangeListener { _,checked->if(checked)intraRefine.isChecked=false }
-  actualFeedback=CheckBox(this).apply { text="Experimental Actual-size Rate Feedback (test)"; isChecked=false; panel.addView(this) }
-  experimentalEarlyStop=CheckBox(this).apply { text="Experimental early stop (80% q0 frames / 83% payload)"; isChecked=false; panel.addView(this) }
-  singlePass=CheckBox(this).apply { text="Single pass (no retry)"; isChecked=false; panel.addView(this) }
-  profiling=CheckBox(this).apply { text="Compression profiling (CSV)"; isChecked=false; panel.addView(this) }
-   audio=CheckBox(this).apply { text="Include audio (44.1 kHz stereo)"; isChecked=true; panel.addView(this) }
-  convert=button("Convert to BIK") { startConversion() }
-  cancel=button("Cancel") { cancelled.set(true); if(stage in 2..3) runCatching { NativeBridge.cancel() }; showStatus("Cancelling…") }
-  export=button("Export BIK") { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply { type="application/octet-stream"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_TITLE,"converted.bik") },102) }
-  exportProfile=button("Export profile CSV") { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply { type="text/csv"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_TITLE,"compression-profile.csv") },103) }
-  progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100; panel.addView(this) }
-  resultSummary=label("")
-  status=label("")
+  val panel = LinearLayout(this).apply {
+   orientation = LinearLayout.VERTICAL
+   setPadding(dp(20), dp(22), dp(20), dp(30))
+  }
+  scroll.addView(panel, ScrollView.LayoutParams(-1, -2))
+  setContentView(scroll)
+
+  val header = LinearLayout(this).apply {
+   orientation = LinearLayout.HORIZONTAL
+   gravity = Gravity.CENTER_VERTICAL
+   setPadding(0, 0, 0, dp(22))
+  }
+  val mark = ImageView(this).apply {
+   setImageResource(R.drawable.ic_launcher_foreground)
+   scaleType = ImageView.ScaleType.FIT_CENTER
+   background = rounded(Color.parseColor("#202A38"), Color.parseColor("#34465C"), 14f)
+   setPadding(dp(5), dp(5), dp(5), dp(5))
+  }
+  header.addView(mark, LinearLayout.LayoutParams(dp(54), dp(54)))
+  val brand = LinearLayout(this).apply {
+   orientation = LinearLayout.VERTICAL
+   setPadding(dp(13), 0, 0, 0)
+  }
+  brand.addView(makeText("BINK CONVERTER", 19f, Color.WHITE, true))
+  brand.addView(makeText("MP4  →  BIK  •  GTA V VIDEO TOOL", 10f, Color.parseColor("#91A4BB"), true).apply { letterSpacing = 0.06f })
+  header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+  val version = TextView(this).apply {
+   text = "M2.4.8"
+   textSize = 11f
+   setTextColor(Color.parseColor("#8CC7FF"))
+   typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+   gravity = Gravity.CENTER
+   setPadding(dp(10), dp(7), dp(10), dp(7))
+   background = rounded(Color.parseColor("#1B3550"), Color.parseColor("#315D85"), 30f)
+  }
+  header.addView(version)
+  panel.addView(header)
+
+  val sourceCard = addCard(panel, "SOURCE VIDEO", "Choose the MP4 file you want to convert.")
+  pick = Button(this).apply {
+   text = "Select MP4"
+   styleButton(this, Color.parseColor("#202D3C"), Color.WHITE, Color.parseColor("#3B526B"))
+   setOnClickListener {
+    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+     type = "video/mp4"
+     addCategory(Intent.CATEGORY_OPENABLE)
+    }, 101)
+   }
+  }
+  sourceCard.addView(pick, matchWrap().apply { topMargin = dp(12) })
+  sourceInfo = makeText("No video selected", 12f, Color.parseColor("#91A4BB"), false)
+  sourceInfo.setPadding(dp(2), dp(10), dp(2), 0)
+  sourceCard.addView(sourceInfo)
+
+  val settings = addCard(panel, "CONVERSION SETTINGS", "Set the output frame rate and encoding mode.")
+  settings.addView(fieldLabel("Output FPS"))
+  fps = EditText(this).apply {
+   inputType = 2
+   setText("30")
+   singleLine = true
+   textSize = 17f
+   setTextColor(Color.WHITE)
+   setHintTextColor(Color.parseColor("#71849A"))
+   setPadding(dp(14), dp(11), dp(14), dp(11))
+   background = rounded(Color.parseColor("#111923"), Color.parseColor("#34465C"), 11f)
+  }
+  settings.addView(fps, matchWrap().apply { topMargin = dp(7); bottomMargin = dp(15) })
+
+  settings.addView(fieldLabel("Video encoding mode"))
+  mode = Spinner(this).apply {
+   val modes = arrayOf("Quality", "Video bitrate (kbps)", "Target file size (MB)", "Lossless (very large output)")
+   adapter = object : ArrayAdapter<String>(this@MainActivity, android.R.layout.simple_spinner_item, modes) {
+    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+     return (super.getView(position, convertView, parent) as TextView).apply {
+      setTextColor(Color.WHITE)
+      textSize = 15f
+      setPadding(dp(13), dp(7), dp(13), dp(7))
+     }
+    }
+    override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+     return (super.getDropDownView(position, convertView, parent) as TextView).apply {
+      setTextColor(Color.WHITE)
+      setBackgroundColor(Color.parseColor("#202D3C"))
+      textSize = 15f
+      setPadding(dp(14), dp(13), dp(14), dp(13))
+     }
+    }
+    init { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+   }
+   background = rounded(Color.parseColor("#111923"), Color.parseColor("#34465C"), 11f)
+   dropDownVerticalOffset = dp(4)
+  }
+  settings.addView(mode, matchWrap().apply { topMargin = dp(7); bottomMargin = dp(15) })
+
+  targetLabel = fieldLabel("Target video bitrate (kbps)")
+  settings.addView(targetLabel)
+  target = EditText(this).apply {
+   inputType = 8194
+   setText("5000")
+   singleLine = true
+   textSize = 17f
+   setTextColor(Color.WHITE)
+   setHintTextColor(Color.parseColor("#71849A"))
+   setPadding(dp(14), dp(11), dp(14), dp(11))
+   background = rounded(Color.parseColor("#111923"), Color.parseColor("#34465C"), 11f)
+  }
+  settings.addView(target, matchWrap().apply { topMargin = dp(7); bottomMargin = dp(15) })
+
+  videoQualityLabel = fieldLabel("Video quality: 50")
+  settings.addView(videoQualityLabel)
+  vq = makeSlider(50)
+  settings.addView(vq, matchWrap().apply { topMargin = dp(1); bottomMargin = dp(14) })
+
+  audio = CheckBox(this).apply {
+   text = "Include audio  •  44.1 kHz stereo"
+   textSize = 14f
+   setTextColor(Color.parseColor("#E2EAF4"))
+   buttonTintList = ColorStateList.valueOf(Color.parseColor("#168BFF"))
+   isChecked = true
+   setPadding(0, dp(4), 0, dp(4))
+  }
+  settings.addView(audio, matchWrap().apply { topMargin = dp(2) })
+  audioQualityLabel = fieldLabel("Audio quality: 100")
+  settings.addView(audioQualityLabel)
+  aq = makeSlider(100)
+  settings.addView(aq, matchWrap().apply { topMargin = dp(1) })
+
+  advancedToggle = makeText("＋   ADVANCED SETTINGS", 13f, Color.parseColor("#8CC7FF"), true).apply {
+   setPadding(dp(4), dp(15), dp(4), dp(15))
+   isClickable = true
+   isFocusable = true
+   setOnClickListener {
+    advancedExpanded = !advancedExpanded
+    text = if (advancedExpanded) "−   ADVANCED SETTINGS" else "＋   ADVANCED SETTINGS"
+    advancedContainer.visibility = if (advancedExpanded) View.VISIBLE else View.GONE
+   }
+  }
+  panel.addView(advancedToggle, matchWrap())
+
+  advancedContainer = addCard(panel, "EXPERIMENTAL CONTROLS", "Optional encoder experiments. Keep these off unless a test specifically requires them.")
+  advancedContainer.visibility = View.GONE
+  experimentalInter = makeCheck("Motion Inter DCT (test)")
+  advancedContainer.addView(experimentalInter, matchWrap())
+  compactBundles = makeCheck("Bundle compression (test)")
+  advancedContainer.addView(compactBundles, matchWrap())
+  intraRefine = makeCheck("Intra AC refinement — Exact IDCT + pruning")
+  advancedContainer.addView(intraRefine, matchWrap())
+  intraExactOnly = makeCheck("Exact IDCT only — no AC pruning")
+  advancedContainer.addView(intraExactOnly, matchWrap())
+  intraRefine.setOnCheckedChangeListener { _, checked -> if (checked) intraExactOnly.isChecked = false }
+  intraExactOnly.setOnCheckedChangeListener { _, checked -> if (checked) intraRefine.isChecked = false }
+  actualFeedback = makeCheck("Actual-size rate feedback (test)")
+  advancedContainer.addView(actualFeedback, matchWrap())
+  experimentalEarlyStop = makeCheck("Early stop at 80% q0 frames / 83% payload (test)")
+  advancedContainer.addView(experimentalEarlyStop, matchWrap())
+  singlePass = makeCheck("Single pass — disable retry")
+  advancedContainer.addView(singlePass, matchWrap())
+  profiling = makeCheck("Export compression profiling CSV")
+  advancedContainer.addView(profiling, matchWrap())
+
+  val actionCard = addCard(panel, "CONVERT", "Your original MP4 is not modified.")
+  convert = Button(this).apply {
+   text = "Convert to BIK"
+   styleButton(this, Color.parseColor("#168BFF"), Color.WHITE, Color.parseColor("#168BFF"))
+   setOnClickListener { startConversion() }
+  }
+  actionCard.addView(convert, matchWrap().apply { topMargin = dp(12) })
+  cancel = Button(this).apply {
+   text = "Cancel conversion"
+   styleButton(this, Color.parseColor("#202D3C"), Color.parseColor("#AAB8C8"), Color.parseColor("#3B526B"))
+   setOnClickListener {
+    cancelled.set(true)
+    if (stage in 2..3) runCatching { NativeBridge.cancel() }
+    showStatus("Cancelling…")
+   }
+  }
+  actionCard.addView(cancel, matchWrap().apply { topMargin = dp(9) })
+  export = Button(this).apply {
+   text = "Export BIK"
+   styleButton(this, Color.parseColor("#202D3C"), Color.WHITE, Color.parseColor("#3B526B"))
+   setOnClickListener {
+    startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+     type = "application/octet-stream"
+     addCategory(Intent.CATEGORY_OPENABLE)
+     putExtra(Intent.EXTRA_TITLE, "converted.bik")
+    }, 102)
+   }
+  }
+  actionCard.addView(export, matchWrap().apply { topMargin = dp(9) })
+  exportProfile = Button(this).apply {
+   text = "Export profile CSV"
+   styleButton(this, Color.parseColor("#202D3C"), Color.WHITE, Color.parseColor("#3B526B"))
+   setOnClickListener {
+    startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+     type = "text/csv"
+     addCategory(Intent.CATEGORY_OPENABLE)
+     putExtra(Intent.EXTRA_TITLE, "compression-profile.csv")
+    }, 103)
+   }
+  }
+  actionCard.addView(exportProfile, matchWrap().apply { topMargin = dp(9) })
+
+  val resultCard = addCard(panel, "CONVERSION RESULT", "Progress, diagnostics and the latest completed output.")
+  progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+   max = 100
+   progressTintList = ColorStateList.valueOf(Color.parseColor("#168BFF"))
+   progressBackgroundTintList = ColorStateList.valueOf(Color.parseColor("#34465C"))
+  }
+  resultCard.addView(progress, matchWrap().apply { topMargin = dp(8); bottomMargin = dp(12) })
+  resultSummary = makeText("", 13f, Color.parseColor("#E2EAF4"), false)
+  resultSummary.setPadding(0, 0, 0, dp(10))
+  resultCard.addView(resultSummary, matchWrap())
+  status = makeText("", 12f, Color.parseColor("#91A4BB"), false)
+  resultCard.addView(status, matchWrap())
+
   renderDisplay()
-  mode.onItemSelectedListener=object:AdapterView.OnItemSelectedListener {
-   override fun onNothingSelected(parent:AdapterView<*>?){}
-   override fun onItemSelected(parent:AdapterView<*>?,view:android.view.View?,position:Int,id:Long){
-    targetLabel.text=if(position==2)"Approximate total size (decimal MB)" else "Target video bitrate (kbps)"
-    target.setText(if(position==2)"7" else "5000")
+  mode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+   override fun onNothingSelected(parent: AdapterView<*>?) {}
+   override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+    targetLabel.text = if (position == 2) "Approximate total size (decimal MB)" else "Target video bitrate (kbps)"
+    target.setText(if (position == 2) "7" else "5000")
     controls()
    }
   }
-  compactBundles.setOnCheckedChangeListener { _,_->controls() }
-  setContentView(ScrollView(this).apply { addView(panel) }); controls(); handler.post(tick)
+  compactBundles.setOnCheckedChangeListener { _, _ -> controls() }
+  audio.setOnCheckedChangeListener { _, _ -> controls() }
+  setContentView(scroll)
+  controls()
+  handler.post(tick)
  }
- private fun controls(){ pick.isEnabled=!busy; convert.isEnabled=!busy && input!=null; cancel.isEnabled=busy && stage!=4; export.isEnabled=!busy && ready!=null; exportProfile.isEnabled=!busy && ready?.parentFile?.let { File(it,"profile.csv").isFile }==true; profiling.isEnabled=!busy; compactBundles.isEnabled=!busy; actualFeedback.visibility=if(mode.selectedItemPosition in 1..2 && compactBundles.isChecked)android.view.View.VISIBLE else android.view.View.GONE; actualFeedback.isEnabled=!busy && mode.selectedItemPosition in 1..2 && compactBundles.isChecked; experimentalEarlyStop.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; experimentalEarlyStop.isEnabled=!busy && mode.selectedItemPosition in 1..2; singlePass.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; singlePass.isEnabled=!busy && mode.selectedItemPosition in 1..2; intraRefine.isEnabled=!busy && mode.selectedItemPosition!=3; intraExactOnly.isEnabled=!busy && mode.selectedItemPosition!=3; fps.isEnabled=!busy; mode.isEnabled=!busy; target.isEnabled=!busy && mode.selectedItemPosition in 1..2; target.visibility=if(mode.selectedItemPosition in 1..2)android.view.View.VISIBLE else android.view.View.GONE; targetLabel.visibility=target.visibility; experimentalInter.visibility=target.visibility; experimentalInter.isEnabled=!busy && mode.selectedItemPosition in 1..2; vq.isEnabled=!busy && mode.selectedItemPosition==0; aq.isEnabled=!busy; audio.isEnabled=!busy }
+ private fun controls() {
+  val selectedMode = mode.selectedItemPosition
+  pick.isEnabled = !busy
+  convert.isEnabled = !busy && input != null
+  cancel.isEnabled = busy && stage != 4
+  export.isEnabled = !busy && ready != null
+  exportProfile.isEnabled = !busy && ready?.parentFile?.let { File(it, "profile.csv").isFile } == true
+  profiling.isEnabled = !busy
+  compactBundles.isEnabled = !busy
+  actualFeedback.visibility = if (selectedMode in 1..2 && compactBundles.isChecked) View.VISIBLE else View.GONE
+  actualFeedback.isEnabled = !busy && selectedMode in 1..2 && compactBundles.isChecked
+  experimentalEarlyStop.visibility = if (selectedMode in 1..2) View.VISIBLE else View.GONE
+  experimentalEarlyStop.isEnabled = !busy && selectedMode in 1..2
+  singlePass.visibility = if (selectedMode in 1..2) View.VISIBLE else View.GONE
+  singlePass.isEnabled = !busy && selectedMode in 1..2
+  intraRefine.isEnabled = !busy && selectedMode != 3
+  intraExactOnly.isEnabled = !busy && selectedMode != 3
+  fps.isEnabled = !busy
+  mode.isEnabled = !busy
+  target.isEnabled = !busy && selectedMode in 1..2
+  target.visibility = if (selectedMode in 1..2) View.VISIBLE else View.GONE
+  targetLabel.visibility = target.visibility
+  experimentalInter.visibility = target.visibility
+  experimentalInter.isEnabled = !busy && selectedMode in 1..2
+  videoQualityLabel.visibility = if (selectedMode == 0) View.VISIBLE else View.GONE
+  vq.visibility = videoQualityLabel.visibility
+  vq.isEnabled = !busy && selectedMode == 0
+  audio.isEnabled = !busy
+  audioQualityLabel.visibility = if (audio.isChecked) View.VISIBLE else View.GONE
+  aq.visibility = audioQualityLabel.visibility
+  aq.isEnabled = !busy && audio.isChecked
+  advancedToggle.isEnabled = !busy
+  advancedContainer.visibility = if (advancedExpanded) View.VISIBLE else View.GONE
+ }
  private fun checkCancel(){ if(cancelled.get() || Thread.currentThread().isInterrupted) throw CancellationException() }
  private fun renderDisplay(){
   resultSummary.text=display.summary()
@@ -299,7 +616,11 @@ class MainActivity : Activity() {
   val uri=data?.data
   if(requestCode==101){
    if(resultCode==RESULT_OK && uri!=null){
-    input=uri;display.inputSelected();renderDisplay();controls()
+    input = uri
+    sourceInfo.text = displayName(uri)
+    display.inputSelected()
+    renderDisplay()
+    controls()
    }
    return
   }
