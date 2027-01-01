@@ -521,3 +521,7 @@ Device validation required:
 - Owner reports APK and UI match expectations, with no bugs encountered. Launcher icon had already been confirmed on device. **PASS for reported device/UI verification.**
 - No independent per-control checklist or new GTA V visual/audio/sync result for this exact UI build was supplied in this report. A representative conversion/export/playback regression remains the final pre-merge gate; prior encoder playback tests remain valid historical evidence.
 - No engine changes or release publication are made by this documentation update.
+
+## M2.4.9 final representative regression — 1 Jan 2027
+
+Owner confirms that the latest APK was tested again and operates normally; the converted BIK has normal visual and audio playback in GTA V. **PASS — representative handset conversion/export and GTA V playback.** No additional bug was reported. This closes the representative playback gate for the UI branch. Detailed per-control edge cases, separately measured A/V sync, and multi-device coverage are not established by this report. Do not alter native encoder defaults for the upcoming release. Remaining: PR CI, merge, final documentation, signed release version/build and publication.
