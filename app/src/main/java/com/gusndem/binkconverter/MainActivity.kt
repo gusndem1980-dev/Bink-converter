@@ -163,7 +163,7 @@ class MainActivity : Activity() {
    orientation = LinearLayout.VERTICAL
    setPadding(dp(20), dp(22), dp(20), dp(30))
   }
-  scroll.addView(panel, ScrollView.LayoutParams(-1, -2))
+  scroll.addView(panel, ViewGroup.LayoutParams(-1, -2))
 
   val header = LinearLayout(this).apply {
    orientation = LinearLayout.HORIZONTAL
@@ -217,7 +217,7 @@ class MainActivity : Activity() {
   fps = EditText(this).apply {
    inputType = 2
    setText("30")
-   singleLine = true
+   setSingleLine(true)
    textSize = 17f
    setTextColor(Color.WHITE)
    setHintTextColor(Color.parseColor("#71849A"))
