@@ -336,3 +336,15 @@ The 83% threshold is experimental. It does not mathematically prove that the req
 - [x] Confirm low-motion, high-motion and flag-8 outputs play normally in GTA V (user testing).
 - [ ] Keep branch unmerged pending final release decision.
 - [ ] Prepare signed release build separately: confirm keystore/signing workflow, update app version metadata, inspect release packaging/minification, and upload signed release artifact.
+
+
+## PR and signed-release pipeline setup — 1 Jan 2027
+
+- [x] Create Draft PR #1 from feature branch to `main`; leave unmerged pending review.
+- [x] Trigger Android CI on `pull_request` events.
+- [x] Verify latest PR CI #121 passed all tests, debug assembly and artifact upload.
+- [x] Add environment-backed release signing configuration to Gradle.
+- [x] Add manual signed-release workflow restricted to `main`, with APK signature verification and SHA-256 checksum.
+- [ ] Configure repository Actions secrets for the signing keystore and passwords.
+- [ ] Select release versionName/versionCode and execute signed release workflow after merge to `main`.
+- [ ] Install and test the signed release APK before publishing a GitHub Release.

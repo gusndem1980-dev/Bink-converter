@@ -359,3 +359,12 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - Audited opt-in UI plumbing, native flag generation, Kotlin retry policy, JNI stats, frame accounting and workflow. No additional blocker found for the experimental feature.
 - GTA V playback confirmed normal for the flag-8, low-motion and high-motion device test files.
 - Signed release packaging remains outstanding; this is still a preview build.
+
+
+## M2.4.8 Preview — PR and signed-release pipeline (1 Jan 2027)
+
+- Android CI now runs on pull requests; latest PR CI #121 passed all tests, debug build and artifact upload.
+- Gradle now supports environment-backed release signing and Gradle-property version metadata.
+- Added manual signed-release workflow restricted to `main`; it validates the keystore, verifies the signed APK, and uploads APK plus SHA-256 checksum.
+- Required repository Actions secrets and release version selection remain pending. No keystore or credentials were added to the repository.
+- Draft PR #1 opened; no merge performed.

@@ -257,6 +257,11 @@ Audit reviewed the branch diff against main, the Android UI integration, Kotlin 
 
 Audit conclusion: no code-level blocker found in the opt-in early-stop path. The option is OFF by default; the original 90/90 floor and 80/85 near-floor policy are retained; flag 8 is generated natively only when opted in and checked again by Kotlin. Audio path and encoder quantization thresholds were not changed by M2.4.8. User device tests confirm the flag-8 1080p60 output, low-motion output and high-motion output play normally in GTA V.
 
-**Not final-release ready yet:** repository CI currently builds only a debug APK. `app/build.gradle.kts` still identifies the app as `0.4-conversion-preview` / versionCode 4 and contains no release signing configuration; there is no signed release workflow in `.github/workflows`. Before public release, confirm signing/keystore handling, versionCode/versionName, minification/packaging and create a signed release artifact workflow. Do not put keystore material in the repository.
+**Release preparation now implemented, but not yet executed:** Android CI runs on push and pull_request. `app/build.gradle.kts` supports release signing from environment variables and Gradle version properties. `.github/workflows/release.yml` provides a manual signed-APK build on `main`, validates the keystore, verifies the APK signature, and uploads the APK plus SHA-256 checksum. Required GitHub Actions secrets still need to be configured by the repository owner; versionCode/versionName must be chosen at dispatch. Do not put keystore material in the repository.
 
 Branch remains separate from `main`; no merge performed.
+
+
+## PR validation and signed-release pipeline setup (1 Jan 2027)
+
+Draft PR #1 is open against `main`: https://github.com/gusndem1980-dev/Bink-converter/pull/1. Added `pull_request` to the Android CI triggers; the latest PR run #121 on commit `3d39aec7` succeeded, including all tests, `:app:assembleDebug`, and artifact upload. App Gradle now supports protected release signing via environment variables and version metadata via Gradle properties. Added manual `.github/workflows/release.yml` for signed APK assembly on `main`, signature verification, and APK SHA-256 checksum artifact. The release workflow has not yet been executed because repository secrets have not been configured. Required secret names: `BINK_KEYSTORE_BASE64`, `BINK_KEYSTORE_PASSWORD`, `BINK_KEY_ALIAS`, `BINK_KEY_PASSWORD`. No keystore file is present in the repository.

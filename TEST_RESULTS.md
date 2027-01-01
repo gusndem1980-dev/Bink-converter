@@ -446,3 +446,10 @@ Audit found stale auxiliary validators: pass-history validation accepted only le
 Code audit checked the Kotlin option plumbing, native prefix parsing and flag generation, JNI stats bridge, retry decision ordering, frame-count handling, workflow and build config. No additional code blocker found for the opt-in early-stop feature. The option remains OFF by default. Device playback evidence: flag-8 1080p60 test, low-motion test and high-motion test all reported normal in GTA V.
 
 Release packaging is not audited as complete: CI produces debug APK only; versionName remains `0.4-conversion-preview` (versionCode 4), no release signing config/workflow exists. Signed release is a separate remaining gate.
+
+
+## PR-triggered CI and release configuration — 1 Jan 2027
+
+Added `pull_request` trigger to `.github/workflows/android.yml`. Latest PR CI #121 for commit `3d39aec7` passed all checks: frame accounting, native early-floor policy, flag-8 profile validator fixture, Java rate diagnostics, conversion/export display, isolated intra modes, Android debug APK assembly and artifact upload. [Workflow #121](https://github.com/gusndem1980-dev/Bink-converter/actions/runs/53072973234).
+
+Added Gradle release signing configuration that reads keystore path/password/alias from environment variables and version metadata from Gradle properties. Added manual `.github/workflows/release.yml` restricted to `main`; it validates and temporarily installs the base64 keystore, assembles a signed APK, verifies signature using apksigner, calculates SHA-256, and uploads APK plus checksum. Release workflow execution is pending secure repository-secret setup and version selection. No signing secrets or keystore bytes are committed.

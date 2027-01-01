@@ -172,8 +172,13 @@ Low profile meets target tolerance (−4.76%), so early retry is unnecessary. Hi
 
 ## Release packaging gate — still open (1 Jan 2027)
 
-The branch CI currently assembles and uploads a debug APK only. App metadata remains `versionName=0.4-conversion-preview`, `versionCode=4`; no release signing configuration or signed-release workflow is present. This does not block debug/device validation or code audit, but it blocks calling the repository ready for a public final release. Set up signing using protected GitHub secrets or a secure local signing process; never commit keystore or passwords.
+The signed-release build pipeline is now present but has not yet been executed. It is restricted to manual dispatch on `main`. The repository owner must configure Actions secrets `BINK_KEYSTORE_BASE64`, `BINK_KEYSTORE_PASSWORD`, `BINK_KEY_ALIAS`, and `BINK_KEY_PASSWORD`, then choose a monotonically increasing versionCode and versionName at dispatch. Current app defaults remain preview (`0.4-conversion-preview`, versionCode 4). Public release is still blocked until a signed APK is built, signature-verified, installed, and tested. Never commit keystore bytes or passwords.
 
 ## Resolved in final code audit — stale CSV validators (1 Jan 2027)
 
 `check_pass_history.py` and `check_rate_stats.py` now validate the near-floor flag 4 and experimental flag 8 using policy metadata. Synthetic flag-8 regression test is part of CI #115 and passed.
+
+
+## Resolved — pull request CI trigger (1 Jan 2027)
+
+Android CI now runs on `pull_request` in addition to push and manual dispatch. Draft PR #1 latest CI #121 passed. Signed release workflow setup is complete, but its execution is pending repository secret configuration and a version choice.
