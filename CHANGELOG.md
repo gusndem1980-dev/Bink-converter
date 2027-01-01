@@ -345,3 +345,7 @@ M2.4.x → compression profiling/R&D; M2.5.x → performance/storage/reliability
 - Both runs retained correct 30→60 fps frame counts and audio-present metadata.
 - Experimental flag-8 early-stop branch did not trigger in either profile; it remains opt-in and unproven for these cases.
 - GTA V playback confirmation pending for both newly generated files.
+
+
+- Confirmed low-profile and high-profile BIK outputs both play normally in GTA V; audio and visuals reported normal.
+- These runs validate source-diversity playback but did not trigger the experimental flag-8 early-stop branch. The branch-specific 1080p60 test remains the direct validation case.

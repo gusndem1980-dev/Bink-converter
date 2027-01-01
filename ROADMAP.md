@@ -316,3 +316,9 @@ The 83% threshold is experimental. It does not mathematically prove that the req
 - [ ] Confirm both newly generated BIK files play normally in GTA V, including audio.
 - [ ] Find a source/target combination that reaches the experimental 80% q0-frame / 83% q0-payload candidate without triggering standard floor flags, then validate flag 8 and one-pass behavior.
 - [ ] Keep experimental policy opt-in and OFF by default until branch-specific trigger and multiple source profiles are validated.
+
+
+- [x] Confirm both low-profile and high-profile BIK outputs play normally in GTA V (user confirmation, 1 Jan 2027).
+- [x] Record source-diversity playback regression coverage; low profile stayed within tolerance, high profile stopped at standard compression floor.
+- [x] Confirm one direct experimental flag-8 trigger-case had already passed GTA V playback in the 1080p60 benchmark.
+- [ ] Keep early-stop opt-in and OFF by default; do not merge until the feature scope and release decision are reviewed.

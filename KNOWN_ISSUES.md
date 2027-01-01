@@ -165,3 +165,6 @@ The 80% q0-frame / 83% q0-payload early-stop option passed a same-source handset
 ## M2.4.8 source-diversity test status — 1 Jan 2027
 
 Low profile meets target tolerance (−4.76%), so early retry is unnecessary. High profile is standard floor-saturated (92.69% q0 frames, 94.11% q0 payload, flag 1) and target deviation remains +16.53%. Neither test exercised the experimental flag-8 branch. Need a profile that falls between standard near-floor/floor-saturated policy and the experimental 80%/83% candidate. GTA V playback confirmation for both files is pending. Do not change thresholds or quantization limits based on these two samples.
+
+
+**Playback status update — 1 Jan 2027:** Both low-profile and high-profile BIK outputs are now confirmed normal in GTA V. No playback issue was reported. The flag-8 early-stop branch was not triggered by those two profiles, but was directly exercised and passed GTA V playback in the earlier 1080p60 benchmark. Current limitation is source coverage for the experimental trigger itself, not general playback compatibility. Keep feature opt-in.

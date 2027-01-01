@@ -430,3 +430,8 @@ Both runs used 1920×1080, 30 fps source to 60 fps output, 20,000 kbps target, a
 | Audio present | yes | yes |
 
 Low profile: target within tolerance; one pass is expected. High profile: standard floor-saturated flag (1) triggered at 92.69% q0 frames and 94.11% q0 payload. The new experimental flag 8 did not trigger because standard floor policy took precedence. Thus neither run directly exercised the experimental 80%/83% branch. Both runs have correct frame accounting for 30→60 fps (input decoded frames 541/479; output frames 1,082/958). GTA V playback confirmation for these two files pending.
+
+
+## Low/high profile GTA V playback confirmation — 1 Jan 2027
+
+User confirmed both BIK outputs (low profile and high profile) play normally in GTA V. This completes the in-game playback check for the two source-diversity tests. Their rate-control stop reasons remain distinct: low profile `within_tolerance` (flags 0), high profile `floor_saturated` (flags 1). Neither directly exercised the experimental flag-8 branch. The separate earlier 1080p60 run directly exercised flag 8 and also passed GTA V playback.
