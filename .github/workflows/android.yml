@@ -33,6 +33,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Prepare ephemeral signing key for release-build validation
+        run: |
+          set -euo pipefail
+          KEYSTORE="$RUNNER_TEMP/bink-ci-validation.jks"
+          keytool -genkeypair -noprompt -keystore "$KEYSTORE" -storepass ci-only-validation -keypass ci-only-validation -alias ci-validation -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Bink Converter CI Validation"
+          chmod 600 "$KEYSTORE"
+          {
+            echo "BINK_KEYSTORE_PATH=$KEYSTORE"
+            echo "BINK_KEYSTORE_PASSWORD=ci-only-validation"
+            echo "BINK_KEY_ALIAS=ci-validation"
+            echo "BINK_KEY_PASSWORD=ci-only-validation"
+          } >> "$GITHUB_ENV"
+      - name: Build and verify signed release configuration
+        run: |
+          set -euo pipefail
+          gradle :app:assembleRelease -PappVersionCode=5 -PappVersionName=0.4.8-ci
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -n 1)"
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
       - name: Test frame accounting estimates
         run: |
           mkdir -p /tmp/bink-frame-tests
