@@ -185,7 +185,7 @@ class MainActivity : Activity() {
   brand.addView(makeText("MP4  →  BIK  •  GTA V VIDEO TOOL", 10f, Color.parseColor("#91A4BB"), true).apply { letterSpacing = 0.06f })
   header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
   val version = TextView(this).apply {
-   text = "M2.4.8"
+   text = "UI PREVIEW"
    textSize = 11f
    setTextColor(Color.parseColor("#8CC7FF"))
    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -257,7 +257,7 @@ class MainActivity : Activity() {
   target = EditText(this).apply {
    inputType = 8194
    setText("5000")
-   singleLine = true
+   setSingleLine(true)
    textSize = 17f
    setTextColor(Color.WHITE)
    setHintTextColor(Color.parseColor("#71849A"))
@@ -402,6 +402,7 @@ class MainActivity : Activity() {
   val selectedMode = mode.selectedItemPosition
   pick.isEnabled = !busy
   convert.isEnabled = !busy && input != null
+  cancel.visibility = if (busy) View.VISIBLE else View.GONE
   cancel.isEnabled = busy && stage != 4
   export.isEnabled = !busy && ready != null
   exportProfile.isEnabled = !busy && ready?.parentFile?.let { File(it, "profile.csv").isFile } == true
