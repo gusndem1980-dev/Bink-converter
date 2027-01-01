@@ -172,7 +172,7 @@ Low profile meets target tolerance (−4.76%), so early retry is unnecessary. Hi
 
 ## Release packaging gate — still open (1 Jan 2027)
 
-The signed-release build pipeline is now present but has not yet been executed. It is restricted to manual dispatch on `main`. The repository owner must configure Actions secrets `BINK_KEYSTORE_BASE64`, `BINK_KEYSTORE_PASSWORD`, `BINK_KEY_ALIAS`, and `BINK_KEY_PASSWORD`, then choose a monotonically increasing versionCode and versionName at dispatch. Current app defaults remain preview (`0.4-conversion-preview`, versionCode 4). Public release is still blocked until a signed APK is built, signature-verified, installed, and tested. Never commit keystore bytes or passwords.
+The signed-release build pipeline is now present but has not yet been executed. It is restricted to manual dispatch on `main`. The repository owner must configure Actions secrets `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`, then choose a monotonically increasing versionCode and versionName at dispatch. Current app defaults remain preview (`0.4-conversion-preview`, versionCode 4). Public release is still blocked until a signed APK is built, signature-verified, installed, and tested. Never commit keystore bytes or passwords.
 
 ## Resolved in final code audit — stale CSV validators (1 Jan 2027)
 

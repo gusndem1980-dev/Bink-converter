@@ -264,7 +264,7 @@ Branch remains separate from `main`; no merge performed.
 
 ## PR validation and signed-release pipeline setup (1 Jan 2027)
 
-Draft PR #1 is open against `main`: https://github.com/gusndem1980-dev/Bink-converter/pull/1. Added `pull_request` to the Android CI triggers; the latest PR run #121 on commit `3d39aec7` succeeded, including all tests, `:app:assembleDebug`, and artifact upload. App Gradle now supports protected release signing via environment variables and version metadata via Gradle properties. Added manual `.github/workflows/release.yml` for signed APK assembly on `main`, signature verification, and APK SHA-256 checksum artifact. The release workflow has not yet been executed because repository secrets have not been configured. Required secret names: `BINK_KEYSTORE_BASE64`, `BINK_KEYSTORE_PASSWORD`, `BINK_KEY_ALIAS`, `BINK_KEY_PASSWORD`. No keystore file is present in the repository.
+Draft PR #1 is open against `main`: https://github.com/gusndem1980-dev/Bink-converter/pull/1. Added `pull_request` to the Android CI triggers; the latest PR run #121 on commit `3d39aec7` succeeded, including all tests, `:app:assembleDebug`, and artifact upload. App Gradle now supports protected release signing via environment variables and version metadata via Gradle properties. Added manual `.github/workflows/release.yml` for signed APK assembly on `main`, signature verification, and APK SHA-256 checksum artifact. The release workflow has not yet been executed because repository secrets have not been configured. Required secret names: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. No keystore file is present in the repository.
 
 
 ## Signed-release build configuration validation — 1 Jan 2027

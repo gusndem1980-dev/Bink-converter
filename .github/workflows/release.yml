@@ -49,10 +49,10 @@ jobs:
           gradle-version: '8.9'
       - name: Validate signing secrets and install temporary keystore
         env:
-          BINK_KEYSTORE_BASE64: ${{ secrets.BINK_KEYSTORE_BASE64 }}
-          BINK_KEYSTORE_PASSWORD: ${{ secrets.BINK_KEYSTORE_PASSWORD }}
-          BINK_KEY_ALIAS: ${{ secrets.BINK_KEY_ALIAS }}
-          BINK_KEY_PASSWORD: ${{ secrets.BINK_KEY_PASSWORD }}
+          BINK_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          BINK_KEYSTORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          BINK_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          BINK_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
           test -n "$BINK_KEYSTORE_BASE64"
