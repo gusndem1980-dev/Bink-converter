@@ -284,3 +284,12 @@ Review identified that the production signing secrets were validated in one work
 - The repository owner configured the four production signing secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`.
 - Production-signed APK has not yet been generated. The manual workflow requires a selected version name and monotonically increasing version code.
 - Created the next isolated development branch `feat/ui-theme-refresh` from the merged `main` baseline.
+
+
+## Production-signed APK build — 1 Jan 2027
+
+- Manual workflow run #1 completed successfully on `main` at commit `6704e7ce1680f7b007f37bc5bdf8e990b3c1613b38a39f7c46ac194f3529f144` using versionName `0.4.8` and versionCode `5`.
+- Production keystore validation, signed Release APK assembly, `apksigner` signature verification, and SHA-256 checksum generation all passed.
+- Artifact `Bink-Converter-0.4.8-signed` uploaded successfully (1,083,405 bytes; expires 31 Jan 2027).
+- This is a signed Actions artifact, not yet a published GitHub Release. Device installation, app identity/version/signature continuity, and in-game conversion playback still require owner testing before publication.
+- Workflow run: https://github.com/gusndem1980-dev/Bink-converter/actions/runs/53078563276
